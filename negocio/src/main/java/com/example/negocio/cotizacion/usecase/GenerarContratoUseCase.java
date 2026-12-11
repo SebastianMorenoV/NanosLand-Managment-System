@@ -175,6 +175,11 @@ public class GenerarContratoUseCase {
                         + " (precio de lista del paquete " + money.format(precioPaquete.precioLista()) + ")",
                         boldFont, normalFont);
             }
+            String descuentoEspecial = com.example.negocio.precio.DescuentoEspecial.descripcion(cotizacion);
+            if (descuentoEspecial != null) {
+                addRow(tableEvento, "DESCUENTO ESPECIAL:", descuentoEspecial + ": -"
+                        + money.format(cotizacion.getDescuentoEspecialMonto()), boldFont, normalFont);
+            }
             addRow(tableEvento, "COSTO TOTAL:", money.format(total), boldFont, normalFont);
             addRow(tableEvento, "ANTICIPO:", money.format(anticipo), boldFont, normalFont);
             addRow(tableEvento, "SALDO RESTANTE:", money.format(saldo), boldFont, normalFont);
@@ -191,6 +196,14 @@ public class GenerarContratoUseCase {
                 document.add(new Paragraph("Comida: " + cotizacion.getComida().getNombre()
                     + (cotizacion.getPersonas() != null ? " para " + cotizacion.getPersonas() + " personas" : ""), normalFont));
             }
+            if (cotizacion.getMejoras() != null && !cotizacion.getMejoras().isEmpty()) {
+                // Servicios del paquete que se cambiaron por otros, con la diferencia que se cobra.
+                document.add(new Paragraph("Mejoras al paquete:", smallBoldFont));
+                for (var mejora : cotizacion.getMejoras()) {
+                    document.add(new Paragraph("- " + MejorasCotizacion.descripcion(mejora)
+                        + " (+" + money.format(mejora.getPrecio()) + ")", normalFont));
+                }
+            }
             if (detalles != null && !detalles.isEmpty()) {
                 document.add(new Paragraph("Servicios Extra Contratados:", smallBoldFont));
                 // Un renglón por servicio: las cotizaciones viejas guardaban cada unidad aparte.
@@ -199,7 +212,16 @@ public class GenerarContratoUseCase {
                     document.add(new Paragraph("- " + n + " (x" + r.cantidad() + ")", normalFont));
                 }
             }
-            document.add(new Paragraph("Nota: ____________________________________________________________________", normalFont));
+            // Las notas que se capturaron en la cotización; sin notas, el renglón para escribirlas a mano.
+            String notas = notasDelContrato(cotizacion);
+            if (notas != null) {
+                Paragraph nota = new Paragraph();
+                nota.add(new Chunk("Nota: ", boldFont));
+                nota.add(new Chunk(notas, normalFont));
+                document.add(nota);
+            } else {
+                document.add(new Paragraph("Nota: ____________________________________________________________________", normalFont));
+            }
             document.add(new Paragraph(" "));
 
             // CLAUSULAS Y CONDICIONES
@@ -254,6 +276,18 @@ public class GenerarContratoUseCase {
             try { document.close(); } catch (Exception ignored) {}
             throw new CotizacionException("Error al generar el contrato: " + e.getMessage());
         }
+    }
+
+    /**
+     * Notas que van en el contrato: las que se capturaron en la cotización o, si no tiene, las del
+     * evento. Nulo si no hay ninguna.
+     */
+    static String notasDelContrato(Cotizacion cotizacion) {
+        String notas = cotizacion.getNotas();
+        if ((notas == null || notas.isBlank()) && cotizacion.getEvento() != null) {
+            notas = cotizacion.getEvento().getNotas();
+        }
+        return notas == null || notas.isBlank() ? null : notas.trim();
     }
 
     private void addRow(PdfPTable table, String label, String value, Font labelFont, Font valueFont) {

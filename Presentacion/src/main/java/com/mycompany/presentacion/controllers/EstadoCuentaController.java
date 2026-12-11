@@ -5,6 +5,7 @@ import com.example.negocio.exception.CotizacionException;
 import com.mycompany.common.dtos.CargoExtraDTO;
 import com.mycompany.common.dtos.EstadoCuentaDTO;
 import com.mycompany.common.dtos.PagoDTO;
+import com.mycompany.common.dtos.MejoraServicioDTO;
 import com.mycompany.common.dtos.ServicioExtraDTO;
 import com.mycompany.persistencia.dominio.Evento;
 import com.mycompany.presentacion.utils.ViewSwitcher;
@@ -153,9 +154,19 @@ public class EstadoCuentaController {
                 itemsPresupuesto.add(String.format("+ %d x %s ($%,.2f c/u): $%,.2f", s.getCantidad(), s.getNombre(), s.getPrecioUnitario(), s.getSubtotal()));
             }
         }
+        if (dto.getMejoras() != null) {
+            for (MejoraServicioDTO m : dto.getMejoras()) {
+                itemsPresupuesto.add(String.format("+ Mejora: %s, en lugar de %s: $%,.2f",
+                    m.getNombreMejora(), m.getNombreOriginal(), m.getPrecio()));
+            }
+        }
         if (conDescuento) {
             itemsPresupuesto.add(String.format("− Descuento «%s»: −$%,.2f",
                 dto.getDescuentoPaqueteNombre(), dto.getDescuentoPaqueteMonto()));
+        }
+        if (dto.getDescuentoEspecialDescripcion() != null) {
+            itemsPresupuesto.add(String.format("− Descuento especial «%s»: −$%,.2f",
+                dto.getDescuentoEspecialDescripcion(), dto.getDescuentoEspecialMonto()));
         }
         listaPresupuesto.setItems(itemsPresupuesto);
 

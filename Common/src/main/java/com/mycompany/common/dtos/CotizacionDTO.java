@@ -1,6 +1,7 @@
 package com.mycompany.common.dtos;
 
 import com.mycompany.persistencia.enums.EstadoCotizacion;
+import com.mycompany.persistencia.enums.TipoDescuento;
 import com.mycompany.persistencia.enums.TurnoEvento;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -51,4 +52,17 @@ public class CotizacionDTO {
     private String tematica;
     private Long usuarioId;
     private List<DetalleCotizacionDTO> detalles;
+    /**
+     * Solo de salida: servicios que incluía el paquete como se vendió (la copia que guarda la
+     * cotización), sin las mejoras. Nula si la cotización no tiene copia del paquete.
+     */
+    private List<PaqueteServicioDTO> serviciosIncluidos;
+    /** Servicios incluidos del paquete que se cambiaron por otros, cobrando la diferencia. */
+    private List<MejoraServicioDTO> mejoras;
+    /** Descuento especial (puntual): motivo, tipo y valor capturados; todos nulos si no lleva. */
+    private String descuentoEspecialMotivo;
+    private TipoDescuento descuentoEspecialTipo;
+    private Double descuentoEspecialValor;
+    /** Solo de salida: pesos que descontó el descuento especial, o nulo. */
+    private Double descuentoEspecialMonto;
 }

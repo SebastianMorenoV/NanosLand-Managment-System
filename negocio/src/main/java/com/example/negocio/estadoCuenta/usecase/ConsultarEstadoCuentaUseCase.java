@@ -1,15 +1,19 @@
 package com.example.negocio.estadoCuenta.usecase;
 
 import com.example.negocio.cotizacion.usecase.ExtrasCotizacion;
+import com.example.negocio.cotizacion.usecase.MejorasCotizacion;
 import com.example.negocio.exception.CotizacionException;
+import com.example.negocio.precio.DescuentoEspecial;
 import com.mycompany.common.dtos.CargoExtraDTO;
 import com.mycompany.common.dtos.EstadoCuentaDTO;
+import com.mycompany.common.dtos.MejoraServicioDTO;
 import com.mycompany.common.dtos.PagoDTO;
 import com.mycompany.common.dtos.ServicioExtraDTO;
 import com.mycompany.common.mapper.CargoExtraMapper;
 import com.mycompany.common.mapper.PagoMapper;
 import com.mycompany.persistencia.dominio.CargoExtra;
 import com.mycompany.persistencia.dominio.Cotizacion;
+import com.mycompany.persistencia.dominio.CotizacionMejora;
 import com.mycompany.persistencia.dominio.Evento;
 import com.mycompany.persistencia.dominio.Pago;
 import com.mycompany.persistencia.repository.CargoExtraRepository;
@@ -78,6 +82,23 @@ public class ConsultarEstadoCuentaUseCase {
         }
         dto.setServiciosExtrasOriginales(extrasCotizacion);
         dto.setTotalServiciosExtrasOriginales(totalExtras);
+
+        // Mejoras al paquete y descuento especial pactados en la cotización
+        List<MejoraServicioDTO> mejoras = new ArrayList<>();
+        if (cotizacion.getMejoras() != null) {
+            for (CotizacionMejora m : cotizacion.getMejoras()) {
+                MejoraServicioDTO mDto = new MejoraServicioDTO();
+                mDto.setNombreOriginal(m.getNombreOriginal());
+                mDto.setNombreMejora(m.getNombreMejora());
+                mDto.setPrecio(m.getPrecio());
+                mejoras.add(mDto);
+            }
+        }
+        dto.setMejoras(mejoras);
+        dto.setTotalMejoras(MejorasCotizacion.total(cotizacion.getMejoras()));
+        String descuentoEspecial = DescuentoEspecial.descripcion(cotizacion);
+        dto.setDescuentoEspecialDescripcion(descuentoEspecial);
+        dto.setDescuentoEspecialMonto(descuentoEspecial != null ? cotizacion.getDescuentoEspecialMonto() : 0);
 
         // Cargos Extras añadidos posteriormente
         List<CargoExtra> cargos = cargoExtraRepository.findByEventoId(evento.getId());

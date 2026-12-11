@@ -45,6 +45,18 @@ public class ConsultarCatalogoUseCase {
                 .orElse(null);
     }
 
+    /**
+     * Servicios por los que se puede cambiar uno incluido del paquete (mejora): los extra y los que
+     * van incluidos en otros paquetes, p. ej. el pintacaritas del Neón. La comida se elige aparte.
+     */
+    @Transactional(readOnly = true)
+    public List<ServicioDTO> obtenerServiciosParaMejora() {
+        return servicioRepository.findByActivoTrueAndCategoriaInOrderByNombreAsc(
+                        java.util.List.of(CategoriaServicio.EXTRA, CategoriaServicio.INCLUIDO)).stream()
+                .map(ServicioMapper::toDTO)
+                .collect(Collectors.toList());
+    }
+
     /** Servicios que se pueden agregar como extra a una cotización. */
     @Transactional(readOnly = true)
     public List<ServicioDTO> obtenerServiciosExtra() {

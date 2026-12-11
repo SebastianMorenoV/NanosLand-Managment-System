@@ -70,7 +70,7 @@ class ExtrasCotizacionTest {
     @Test
     void elTotalEstimadoMultiplicaPrecioPorCantidad() {
         double total = new CalcularTotalCotizacionUseCase().ejecutar(5000,
-            List.of(renglon(7, "Bollito", 19, 150), renglon(8, "Pastel 15 personas", 470, 2)));
+            List.of(renglon(7, "Bollito", 19, 150), renglon(8, "Pastel 15 personas", 470, 2)), null, null, null).total();
 
         assertThat(total).isEqualTo(5000 + 19 * 150 + 470 * 2);
     }

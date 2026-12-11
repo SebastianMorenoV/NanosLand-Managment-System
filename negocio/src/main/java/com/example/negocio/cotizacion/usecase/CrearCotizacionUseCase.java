@@ -3,13 +3,14 @@ package com.example.negocio.cotizacion.usecase;
 import com.example.negocio.evento.usecase.HorarioEvento;
 import com.example.negocio.exception.CotizacionException;
 import com.example.negocio.precio.CalcularPrecioPaqueteUseCase;
-import com.example.negocio.precio.Dinero;
+import com.example.negocio.precio.DescuentoEspecial;
 import com.example.negocio.precio.PrecioPaquete;
 import com.mycompany.common.dtos.CotizacionDTO;
 import com.mycompany.common.mapper.CotizacionMapper;
 import com.mycompany.persistencia.dominio.DetalleCotizacion;
 import com.mycompany.persistencia.dominio.Cliente;
 import com.mycompany.persistencia.dominio.Cotizacion;
+import com.mycompany.persistencia.dominio.CotizacionMejora;
 import com.mycompany.persistencia.dominio.Evento;
 import com.mycompany.persistencia.dominio.Paquete;
 import com.mycompany.persistencia.dominio.Servicio;
@@ -41,7 +42,8 @@ import java.util.Set;
  * - Calcular el precio del paquete (fijo o por comida y personas, con el descuento de la fecha)
  *   y guardarlo como precio pactado.
  * - Guardar la copia de lo que incluye el paquete (nombre, descripción y servicios incluidos).
- * - Total = precio del paquete + servicios extra.
+ * - Guardar las mejoras al paquete (servicios incluidos cambiados por otros, cobrando la diferencia).
+ * - Total = precio del paquete + servicios extra + mejoras − descuento especial.
  * - Asignar el estado inicial BORRADOR.
  * - Persistir la cotización.
  */
@@ -165,12 +167,23 @@ public class CrearCotizacionUseCase {
         String folio = generarFolio();
         cotizacion.setFolio(folio);
 
-        // ── 8. Total = precio del paquete + servicios extra ──────────────────
+        // ── 8. Total = paquete + servicios extra + mejoras − descuento especial ─
         List<DetalleCotizacion> detallesEntidad = LineasExtraCotizacion.construir(
             dto.getDetalles(), cotizacion, servicioRepository, Set.of());
-
         cotizacion.setServiciosExtra(detallesEntidad);
-        cotizacion.setTotal(Dinero.aCentavos(precioPaquete + LineasExtraCotizacion.total(detallesEntidad)));
+
+        // Las mejoras cambian servicios del paquete: se revisan contra la copia ya guardada arriba.
+        List<CotizacionMejora> mejoras = MejorasCotizacion.construir(
+            dto.getMejoras(), cotizacion, servicioRepository, Set.of());
+        cotizacion.setMejoras(mejoras);
+
+        TotalCotizacion total = TotalCotizacion.de(precioPaquete, LineasExtraCotizacion.total(detallesEntidad),
+            MejorasCotizacion.total(mejoras), dto.getDescuentoEspecialTipo(), dto.getDescuentoEspecialValor());
+        DescuentoEspecial.validar(dto.getDescuentoEspecialMotivo(), dto.getDescuentoEspecialTipo(),
+            dto.getDescuentoEspecialValor(), total.subtotal());
+        DescuentoEspecial.guardarEn(cotizacion, dto.getDescuentoEspecialMotivo(), dto.getDescuentoEspecialTipo(),
+            dto.getDescuentoEspecialValor(), total.descuentoEspecial());
+        cotizacion.setTotal(total.total());
 
         // ── 9. Persistencia ──────────────────────────────────────────────────
         Cotizacion guardada = cotizacionRepository.save(cotizacion);
