@@ -10,21 +10,28 @@ import com.example.negocio.cotizacion.usecase.ExtrasCotizacion;
 import com.example.negocio.cotizacion.usecase.GenerarComprobanteUseCase;
 import com.example.negocio.cotizacion.usecase.GenerarContratoUseCase;
 import com.example.negocio.cotizacion.usecase.ListarCotizacionesUseCase;
+import com.example.negocio.cotizacion.usecase.MejorasCotizacion;
 import com.example.negocio.cotizacion.usecase.RegistrarAnticipoUseCase;
 import com.example.negocio.cotizacion.usecase.ModificarCotizacionUseCase;
+import com.example.negocio.cotizacion.usecase.TotalCotizacion;
 import com.example.negocio.evento.usecase.HorarioEvento;
 import com.example.negocio.exception.CotizacionException;
 import com.example.negocio.precio.CalcularPrecioPaqueteUseCase;
+import com.example.negocio.precio.DescuentoEspecial;
 import com.example.negocio.precio.PrecioPaquete;
 import com.example.negocio.precio.SolicitudPrecioPaquete;
 import com.mycompany.common.dtos.ClienteDTO;
 import com.mycompany.common.dtos.CotizacionDTO;
 import com.mycompany.common.dtos.DetalleCotizacionDTO;
+import com.mycompany.common.dtos.MejoraServicioDTO;
 import com.mycompany.common.dtos.PaqueteDTO;
 import com.mycompany.common.dtos.PaquetePrecioDTO;
+import com.mycompany.common.dtos.PaqueteServicioDTO;
 import com.mycompany.common.dtos.ServicioDTO;
+import com.mycompany.common.util.DescripcionDescuento;
 import com.mycompany.persistencia.enums.EstadoCotizacion;
 import com.mycompany.persistencia.enums.MetodoPago;
+import com.mycompany.persistencia.enums.TipoDescuento;
 import com.mycompany.persistencia.enums.TurnoEvento;
 import com.mycompany.presentacion.context.CotizacionContext;
 import com.mycompany.presentacion.context.FiltroCotizaciones;
@@ -118,6 +125,17 @@ public class CotizacionController {
     @FXML private HBox boxTicketDescuento;
     @FXML private Label lblTicketDescuento;
     @FXML private Label lblTicketDescuentoImporte;
+    @FXML private HBox boxTicketMejoras;
+    @FXML private Label lblTicketMejoras;
+    @FXML private HBox boxTicketDescuentoEspecial;
+    @FXML private Label lblTicketDescuentoEspecial;
+    @FXML private Label lblTicketDescuentoEspecialImporte;
+    @FXML private Button btnDescuentoEspecial;
+    // Mejoras al paquete (dentro de la tarjeta del paquete).
+    @FXML private VBox boxMejoras;
+    @FXML private Button btnMejorarServicio;
+    @FXML private Label lblSinMejoras;
+    @FXML private VBox listaMejoras;
     @FXML
     private Label lblTotalEstimado;
     @FXML
@@ -162,6 +180,17 @@ public class CotizacionController {
     private final ObservableList<DetalleCotizacionDTO> extrasSeleccionados = FXCollections.observableArrayList();
     private ListChangeListener<DetalleCotizacionDTO> listenerExtras;
 
+    /** Servicios incluidos del paquete que se cambian por otros, con la diferencia que se cobra. */
+    private final List<MejoraServicioDTO> mejorasSeleccionadas = new ArrayList<>();
+
+    /** Descuento especial (puntual) de la cotización; todo nulo si no lleva. */
+    private String descuentoEspecialMotivo;
+    private TipoDescuento descuentoEspecialTipo;
+    private Double descuentoEspecialValor;
+
+    /** La cotización abierta solo se consulta: no se pueden quitar mejoras ni cambiar el descuento. */
+    private boolean soloLectura;
+
     /**
      * Disponibilidad ya consultada, por mes. El calendario pinta unas 42 celdas por
      * mes; consultar cada día por separado eran 84 consultas a la base cada vez que
@@ -191,8 +220,10 @@ public class CotizacionController {
      * Paquete, comida y personas de la cotización abierta, como están guardados. Con esa
      * selección el precio lo pide al caso de uso aunque falte elegir comida o personas
      * (p. ej. si el paquete cambió de precio fijo a tabla), para mostrar el pactado.
+     * {@code incluidosVendidos}: lo que incluía el paquete al venderse (null si no tiene copia).
      */
-    private record SeleccionGuardada(Long paqueteId, Long comidaId, Integer personas, String descripcionVendida) {
+    private record SeleccionGuardada(Long paqueteId, Long comidaId, Integer personas, String descripcionVendida,
+                                     List<PaqueteServicioDTO> incluidosVendidos) {
         boolean coincide(Long paqueteId, Long comidaId, Integer personas) {
             return java.util.Objects.equals(this.paqueteId, paqueteId)
                 && java.util.Objects.equals(this.comidaId, comidaId)
@@ -255,6 +286,14 @@ public class CotizacionController {
         precioActual = null;
         seleccionGuardada = null;
         aplicandoPaquete = false;
+        // El controlador se reutiliza entre aperturas de la pantalla: se limpia lo de la anterior.
+        mejorasSeleccionadas.clear();
+        descuentoEspecialMotivo = null;
+        descuentoEspecialTipo = null;
+        descuentoEspecialValor = null;
+        soloLectura = false;
+        if (btnMejorarServicio != null) btnMejorarServicio.setDisable(false);
+        if (btnDescuentoEspecial != null) btnDescuentoEspecial.setDisable(false);
 
         ComboHoras.configurarInicio(comboHoraInicio);
         ComboHoras.configurarFin(comboHoraFin);
@@ -628,6 +667,8 @@ public class CotizacionController {
         if (comboPersonas != null) comboPersonas.setDisable(true);
         if (listaServiciosExtras != null) listaServiciosExtras.setDisable(true);
         if (btnAnadirServicio != null) btnAnadirServicio.setDisable(true);
+        if (btnMejorarServicio != null) btnMejorarServicio.setDisable(true);
+        if (btnDescuentoEspecial != null) btnDescuentoEspecial.setDisable(true);
         if (btnGuardarBorrador != null) btnGuardarBorrador.setDisable(true);
         if (btnConfirmarCotizacion != null) btnConfirmarCotizacion.setDisable(true);
     }
@@ -635,6 +676,8 @@ public class CotizacionController {
     // ─── CARGAR COTIZACIÓN EN FORMULARIO (Flujo 2.2.6) ─────────────────────
     private void cargarCotizacionEnFormulario(CotizacionDTO cotizacion) {
         if (cotizacion == null) return;
+        // Las mejoras se cargan al final; mientras se elige el paquete por código no hay que revisarlas.
+        mejorasSeleccionadas.clear();
 
         if (cotizacion.getFecha() != null && datePickerFecha != null) {
             datePickerFecha.setValue(cotizacion.getFecha());
@@ -653,7 +696,7 @@ public class CotizacionController {
             // El precio pactado se respeta mientras no se cambie el paquete, la comida, las personas
             // o la fecha; lo decide CalcularPrecioPaqueteUseCase comparando con lo guardado.
             seleccionGuardada = new SeleccionGuardada(cotizacion.getPaqueteId(), cotizacion.getComidaId(),
-                cotizacion.getPersonas(), cotizacion.getPaqueteDescripcion());
+                cotizacion.getPersonas(), cotizacion.getPaqueteDescripcion(), cotizacion.getServiciosIncluidos());
             PaqueteDTO paqueteEncontrado = comboPaquetes.getItems().stream()
                 .filter(p -> p.getId() != null && p.getId().equals(cotizacion.getPaqueteId()))
                 .findFirst()
@@ -690,6 +733,16 @@ public class CotizacionController {
             // renglón por unidad: se juntan y al guardar quedan como uno con su cantidad.
             extrasSeleccionados.setAll(ExtrasCotizacion.juntarIguales(cotizacion.getDetalles()));
         }
+
+        // Mejoras y descuento especial como se guardaron.
+        mejorasSeleccionadas.clear();
+        if (cotizacion.getMejoras() != null) {
+            mejorasSeleccionadas.addAll(cotizacion.getMejoras());
+        }
+        descuentoEspecialMotivo = cotizacion.getDescuentoEspecialMotivo();
+        descuentoEspecialTipo = cotizacion.getDescuentoEspecialTipo();
+        descuentoEspecialValor = cotizacion.getDescuentoEspecialValor();
+        refrescarMejoras();
 
         actualizarTotalEstimado();
         actualizarPagosUI();
@@ -788,7 +841,7 @@ public class CotizacionController {
     private boolean hayDatosCapturados() {
         return comboClientes.getValue() != null || comboPaquetes.getValue() != null
                 || comboHoraInicio.getValue() != null || comboHoraFin.getValue() != null
-                || !extrasSeleccionados.isEmpty()
+                || !extrasSeleccionados.isEmpty() || !mejorasSeleccionadas.isEmpty() || descuentoEspecialTipo != null
                 || !textoVacio(txtNombreFestejado.getText()) || !textoVacio(txtTematica.getText())
                 || !textoVacio(textAreaNotas.getText());
     }
@@ -829,6 +882,9 @@ public class CotizacionController {
         if (txtTematica != null) txtTematica.setDisable(soloLectura);
         if (btnAnadirServicio != null) btnAnadirServicio.setDisable(soloLectura);
         if (listaServiciosExtras != null) listaServiciosExtras.setDisable(soloLectura);
+        this.soloLectura = soloLectura;
+        if (btnDescuentoEspecial != null) btnDescuentoEspecial.setDisable(soloLectura);
+        refrescarMejoras();
     }
 
     private void validarFormularioCompleto() {
@@ -947,6 +1003,11 @@ public class CotizacionController {
 
         // Servicios extra: cada renglón ya trae su cantidad, precio y datos de logística.
         dto.setDetalles(ExtrasCotizacion.juntarIguales(extrasSeleccionados));
+        // Mejoras al paquete y descuento especial: el servidor los revisa y calcula el total.
+        dto.setMejoras(new ArrayList<>(mejorasSeleccionadas));
+        dto.setDescuentoEspecialMotivo(descuentoEspecialMotivo);
+        dto.setDescuentoEspecialTipo(descuentoEspecialTipo);
+        dto.setDescuentoEspecialValor(descuentoEspecialValor);
 
         return dto;
     }
@@ -1229,7 +1290,421 @@ public class CotizacionController {
                 }
             }
         }
+        quitarMejorasQueNoAplican();
+        refrescarMejoras();
         actualizarTotalEstimado();
+    }
+
+    // ─── MEJORAS AL PAQUETE ──────────────────────────────────────────────────
+
+    /**
+     * Servicios que incluye el paquete con la selección actual: con la selección guardada, lo que
+     * incluía al venderse; con otra, el paquete como está hoy (con eso se vuelve a cotizar al guardar).
+     */
+    private List<PaqueteServicioDTO> serviciosIncluidosDeLaSeleccion() {
+        PaqueteDTO paquete = comboPaquetes == null ? null : comboPaquetes.getValue();
+        if (paquete == null) return List.of();
+        Long comidaId = paquete.isTablaPrecios() && comboComida.getValue() != null ? comboComida.getValue().id() : null;
+        Integer personas = paquete.isTablaPrecios() ? comboPersonas.getValue() : null;
+        List<PaqueteServicioDTO> incluidos;
+        if (seleccionGuardada != null && seleccionGuardada.incluidosVendidos() != null
+                && seleccionGuardada.coincide(paquete.getId(), comidaId, personas)) {
+            incluidos = seleccionGuardada.incluidosVendidos();
+        } else {
+            incluidos = paquete.getServicios() != null ? paquete.getServicios() : List.of();
+        }
+        return incluidos.stream()
+            .filter(i -> i != null && i.getServicio() != null && i.getServicio().getId() != null)
+            .toList();
+    }
+
+    private boolean tieneMejora(PaqueteServicioDTO incluido) {
+        return mejorasSeleccionadas.stream()
+            .anyMatch(m -> java.util.Objects.equals(m.getServicioOriginalId(), incluido.getServicio().getId()));
+    }
+
+    /**
+     * Al cambiar de paquete (o de comida o personas, que vuelven a tomar lo que incluye el paquete
+     * hoy) se quitan las mejoras de servicios que ya no incluye, y se avisa cuáles.
+     */
+    private void quitarMejorasQueNoAplican() {
+        if (mejorasSeleccionadas.isEmpty()) return;
+        java.util.Set<Long> incluidos = serviciosIncluidosDeLaSeleccion().stream()
+            .map(i -> i.getServicio().getId())
+            .collect(java.util.stream.Collectors.toSet());
+        List<MejoraServicioDTO> quitadas = mejorasSeleccionadas.stream()
+            .filter(m -> !incluidos.contains(m.getServicioOriginalId()))
+            .toList();
+        if (quitadas.isEmpty()) return;
+        mejorasSeleccionadas.removeAll(quitadas);
+        String lista = quitadas.stream()
+            .map(m -> "• " + m.getNombreMejora() + " (en lugar de " + m.getNombreOriginal() + ")")
+            .collect(java.util.stream.Collectors.joining("\n"));
+        Platform.runLater(() -> {
+            Alert aviso = new Alert(Alert.AlertType.INFORMATION);
+            aviso.setTitle("Mejoras al paquete");
+            aviso.setHeaderText("Se quitaron mejoras del paquete");
+            aviso.setContentText("El paquete elegido ya no incluye el servicio que cambiaban:\n" + lista);
+            aviso.showAndWait();
+        });
+    }
+
+    /** Muestra las mejoras capturadas, cada una con su botón para quitarla. */
+    private void refrescarMejoras() {
+        if (boxMejoras == null) return;
+        List<PaqueteServicioDTO> incluidos = serviciosIncluidosDeLaSeleccion();
+        boolean mostrar = !incluidos.isEmpty() || !mejorasSeleccionadas.isEmpty();
+        boxMejoras.setVisible(mostrar);
+        boxMejoras.setManaged(mostrar);
+        boolean quedanPorMejorar = incluidos.stream().anyMatch(i -> !tieneMejora(i));
+        btnMejorarServicio.setDisable(soloLectura || !quedanPorMejorar);
+        boolean sinMejoras = mejorasSeleccionadas.isEmpty();
+        lblSinMejoras.setVisible(sinMejoras && !soloLectura);
+        lblSinMejoras.setManaged(sinMejoras && !soloLectura);
+
+        List<javafx.scene.Node> filas = new ArrayList<>();
+        for (MejoraServicioDTO mejora : mejorasSeleccionadas) {
+            Button btnQuitar = new Button();
+            SVGPath icono = new SVGPath();
+            icono.setContent("M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z");
+            icono.setFill(javafx.scene.paint.Color.web("#e74c3c"));
+            btnQuitar.setGraphic(icono);
+            btnQuitar.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
+            btnQuitar.setTooltip(new Tooltip("Quitar esta mejora"));
+            btnQuitar.setDisable(soloLectura);
+            btnQuitar.setOnAction(e -> {
+                mejorasSeleccionadas.remove(mejora);
+                refrescarMejoras();
+                actualizarTotalEstimado();
+            });
+
+            Label lblNombre = new Label(mejora.getNombreMejora());
+            lblNombre.setWrapText(true);
+            lblNombre.setStyle("-fx-text-fill: #2c3e50; -fx-font-weight: bold;");
+            Label lblEnLugar = new Label("en lugar de " + mejora.getNombreOriginal());
+            lblEnLugar.setWrapText(true);
+            lblEnLugar.setStyle("-fx-text-fill: #7f8c8d; -fx-font-size: 11px;");
+            VBox textos = new VBox(1, lblNombre, lblEnLugar);
+            HBox.setHgrow(textos, Priority.ALWAYS);
+            Label lblPrecio = new Label("+" + TablaPreciosPaquete.dinero(mejora.getPrecio()));
+            lblPrecio.setMinWidth(Region.USE_PREF_SIZE);
+            lblPrecio.setStyle("-fx-text-fill: #2c3e50; -fx-font-weight: bold;");
+
+            HBox fila = new HBox(10, btnQuitar, textos, lblPrecio);
+            fila.setAlignment(Pos.CENTER_LEFT);
+            fila.setStyle("-fx-background-color: #f7f9fb; -fx-background-radius: 6; -fx-padding: 4 10 4 4;");
+            filas.add(fila);
+        }
+        listaMejoras.getChildren().setAll(filas);
+    }
+
+    @FXML
+    private void abrirDialogoMejora() {
+        List<PaqueteServicioDTO> porMejorar = serviciosIncluidosDeLaSeleccion().stream()
+            .filter(i -> !tieneMejora(i))
+            .toList();
+        if (porMejorar.isEmpty()) {
+            mostrarError("El paquete no tiene servicios incluidos por mejorar.");
+            return;
+        }
+        List<ServicioDTO> catalogo = consultarCatalogoUseCase.obtenerServiciosParaMejora();
+        if (catalogo.isEmpty()) {
+            mostrarError("No hay servicios en el catálogo por los cuales cambiar uno del paquete.");
+            return;
+        }
+
+        Dialog<MejoraServicioDTO> dialog = new Dialog<>();
+        dialog.setTitle("Mejorar un servicio incluido");
+        ButtonType agregarButtonType = new ButtonType("Agregar mejora", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, agregarButtonType);
+
+        // Servicio del paquete que se cambia
+        ComboBox<PaqueteServicioDTO> comboOriginal = new ComboBox<>(FXCollections.observableArrayList(porMejorar));
+        comboOriginal.getStyleClass().add("combo-box-base");
+        comboOriginal.setPromptText("Elija el servicio del paquete...");
+        comboOriginal.setConverter(new StringConverter<PaqueteServicioDTO>() {
+            @Override
+            public String toString(PaqueteServicioDTO i) {
+                if (i == null) return "";
+                return i.getServicio().getNombre() + (i.getCantidad() > 1 ? " (x" + i.getCantidad() + ")" : "");
+            }
+            @Override
+            public PaqueteServicioDTO fromString(String string) { return null; }
+        });
+        if (porMejorar.size() == 1) {
+            comboOriginal.setValue(porMejorar.get(0));
+        }
+
+        // Servicio que se entrega en su lugar, con búsqueda como en los extras
+        SearchableComboBox<ServicioDTO> comboMejora = new SearchableComboBox<>(FXCollections.observableArrayList(catalogo));
+        comboMejora.setPromptText("Buscar servicio por nombre...");
+        comboMejora.setConverter(new StringConverter<ServicioDTO>() {
+            @Override
+            public String toString(ServicioDTO servicio) {
+                return servicio == null ? "" : servicio.getNombre();
+            }
+            @Override
+            public ServicioDTO fromString(String string) { return null; }
+        });
+        comboMejora.setVisibleRowCount(8);
+        comboMejora.setCellFactory(listView -> new ListCell<ServicioDTO>() {
+            @Override
+            protected void updateItem(ServicioDTO servicio, boolean empty) {
+                super.updateItem(servicio, empty);
+                if (empty || servicio == null) {
+                    setGraphic(null);
+                    setText(null);
+                } else {
+                    Label lblNombre = new Label(servicio.getNombre());
+                    lblNombre.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50; -fx-font-size: 13px;");
+                    Label lblPrecio = new Label(servicio.getPrecio() > 0 ? String.format("$%,.2f", servicio.getPrecio()) : "Incluido");
+                    lblPrecio.setStyle("-fx-text-fill: #7f8c8d; -fx-font-size: 12px;");
+                    lblPrecio.setMinWidth(Region.USE_PREF_SIZE);
+                    Region espacio = new Region();
+                    HBox.setHgrow(espacio, Priority.ALWAYS);
+                    HBox fila = new HBox(16, lblNombre, espacio, lblPrecio);
+                    fila.setAlignment(Pos.CENTER_LEFT);
+                    setGraphic(fila);
+                    setText(null);
+                }
+            }
+        });
+
+        Label lblDescripcion = new Label("Seleccione un servicio para ver su descripción.");
+        lblDescripcion.setWrapText(true);
+        lblDescripcion.setMinHeight(Region.USE_PREF_SIZE);
+        lblDescripcion.getStyleClass().addAll("descripcion-servicio-texto", "descripcion-servicio-vacia");
+        VBox cajaDescripcion = new VBox(3, etiqueta("DESCRIPCIÓN DEL SERVICIO", "label-pequeno"), lblDescripcion);
+        cajaDescripcion.getStyleClass().add("descripcion-servicio");
+
+        // Lo que se cobra: la diferencia acordada (los incluidos no tienen precio propio en el catálogo)
+        Label lblPrecioCatalogo = etiqueta("—", "resumen-cobro-valor");
+        VBox bloqueCatalogo = new VBox(2, etiqueta("PRECIO DE CATÁLOGO DEL NUEVO", "label-pequeno"), lblPrecioCatalogo);
+        TextField txtDiferencia = ModalHelper.campoTexto("0.00");
+        txtDiferencia.setPrefWidth(140);
+        txtDiferencia.setTextFormatter(new TextFormatter<>(change ->
+            change.getControlNewText().matches("\\d{0,7}(\\.\\d{0,2})?") ? change : null));
+        VBox bloqueDiferencia = new VBox(2, etiqueta("DIFERENCIA A COBRAR ($) *", "label-pequeno"), txtDiferencia);
+        Region espacioResumen = new Region();
+        HBox.setHgrow(espacioResumen, Priority.ALWAYS);
+        HBox resumenCobro = new HBox(bloqueCatalogo, espacioResumen, bloqueDiferencia);
+        resumenCobro.setAlignment(Pos.CENTER_LEFT);
+        resumenCobro.getStyleClass().add("resumen-cobro");
+        Label lblAyuda = etiqueta("Escriba solo lo que acordó cobrar de más con el cliente (puede ser $0). "
+            + "La logística del evento llevará el servicio nuevo en lugar del incluido.", "texto-ayuda");
+        lblAyuda.setWrapText(true);
+        lblAyuda.setMinHeight(Region.USE_PREF_SIZE);
+        Label lblError = etiqueta("", "texto-ayuda");
+        lblError.setStyle("-fx-text-fill: #c0392b;");
+        lblError.setWrapText(true);
+        lblError.setVisible(false);
+        lblError.setManaged(false);
+
+        VBox contenido = new VBox(12,
+            ModalHelper.encabezado("Mejorar un servicio incluido",
+                "Cambie un servicio del paquete por otro del catálogo y cobre solo la diferencia."),
+            ModalHelper.campo("SERVICIO DEL PAQUETE QUE SE CAMBIA *", comboOriginal),
+            ModalHelper.campo("CAMBIARLO POR *", comboMejora),
+            cajaDescripcion, resumenCobro, lblAyuda, lblError);
+        contenido.setPrefWidth(520);
+        dialog.getDialogPane().setContent(contenido);
+        ModalHelper.aplicarEstilo(dialog, btnMejorarServicio.getScene().getWindow());
+
+        Button agregarBtn = (Button) dialog.getDialogPane().lookupButton(agregarButtonType);
+        agregarBtn.setDisable(true);
+
+        Runnable validar = () -> {
+            PaqueteServicioDTO original = comboOriginal.getValue();
+            ServicioDTO nuevo = comboMejora.getValue();
+            boolean mismo = original != null && nuevo != null
+                && java.util.Objects.equals(original.getServicio().getId(), nuevo.getId());
+            lblError.setText(mismo ? "Elija un servicio distinto al que ya incluye el paquete." : "");
+            lblError.setVisible(mismo);
+            lblError.setManaged(mismo);
+            String diferencia = txtDiferencia.getText();
+            agregarBtn.setDisable(original == null || nuevo == null || mismo
+                || diferencia == null || diferencia.isBlank() || diferencia.equals("."));
+        };
+        comboMejora.valueProperty().addListener((obs, anterior, servicio) -> {
+            boolean sinDescripcion = servicio == null || servicio.getDescripcion() == null || servicio.getDescripcion().isBlank();
+            lblDescripcion.setText(servicio == null ? "Seleccione un servicio para ver su descripción."
+                : sinDescripcion ? "Este servicio no tiene descripción en el catálogo."
+                : servicio.getDescripcion().trim());
+            if (sinDescripcion) {
+                if (!lblDescripcion.getStyleClass().contains("descripcion-servicio-vacia")) {
+                    lblDescripcion.getStyleClass().add("descripcion-servicio-vacia");
+                }
+            } else {
+                lblDescripcion.getStyleClass().remove("descripcion-servicio-vacia");
+            }
+            lblPrecioCatalogo.setText(servicio == null ? "—"
+                : servicio.getPrecio() > 0 ? String.format("$%,.2f", servicio.getPrecio()) : "Sin precio (incluido)");
+            validar.run();
+            // La descripción puede ocupar más renglones: el diálogo se ajusta (si sigue abierto).
+            Platform.runLater(() -> {
+                javafx.scene.Scene escena = dialog.getDialogPane().getScene();
+                if (escena != null && escena.getWindow() != null) escena.getWindow().sizeToScene();
+            });
+        });
+        comboOriginal.valueProperty().addListener((obs, anterior, nuevo) -> validar.run());
+        txtDiferencia.textProperty().addListener((obs, anterior, nuevo) -> validar.run());
+
+        dialog.setResultConverter(boton -> {
+            PaqueteServicioDTO original = comboOriginal.getValue();
+            ServicioDTO nuevo = comboMejora.getValue();
+            if (boton != agregarButtonType || original == null || nuevo == null) {
+                return null;
+            }
+            MejoraServicioDTO mejora = new MejoraServicioDTO();
+            mejora.setServicioOriginalId(original.getServicio().getId());
+            mejora.setNombreOriginal(original.getServicio().getNombre());
+            mejora.setServicioMejoraId(nuevo.getId());
+            mejora.setNombreMejora(nuevo.getNombre());
+            mejora.setPrecio(Double.parseDouble(txtDiferencia.getText()));
+            return mejora;
+        });
+
+        dialog.showAndWait().ifPresent(mejora -> {
+            mejorasSeleccionadas.add(mejora);
+            refrescarMejoras();
+            actualizarTotalEstimado();
+        });
+    }
+
+    // ─── DESCUENTO ESPECIAL ──────────────────────────────────────────────────
+
+    /**
+     * Descuento puntual que da quien cotiza (p. ej. a un conocido), aparte de los automáticos por
+     * fecha. Se aplica al subtotal (paquete, extras y mejoras) y siempre lleva un motivo.
+     */
+    @FXML
+    private void abrirDialogoDescuentoEspecial() {
+        double subtotal = totalConLaCaptura(null, null).subtotal();
+        boolean yaTiene = descuentoEspecialTipo != null;
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Descuento especial");
+        ButtonType aplicarButtonType = new ButtonType(yaTiene ? "Guardar descuento" : "Aplicar descuento",
+            ButtonBar.ButtonData.OK_DONE);
+        ButtonType quitarButtonType = new ButtonType("Quitar descuento", ButtonBar.ButtonData.LEFT);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, aplicarButtonType);
+        if (yaTiene) {
+            dialog.getDialogPane().getButtonTypes().add(quitarButtonType);
+        }
+
+        TextField txtMotivo = ModalHelper.campoTexto("Ej. Conocido de la familia");
+        txtMotivo.setText(descuentoEspecialMotivo != null ? descuentoEspecialMotivo : "");
+        txtMotivo.setTextFormatter(new TextFormatter<>(change ->
+            change.getControlNewText().length() <= DescuentoEspecial.MOTIVO_MAXIMO ? change : null));
+
+        ToggleButton opPorcentaje = new ToggleButton("Porcentaje");
+        ToggleButton opMontoFijo = new ToggleButton("Cantidad fija");
+        ToggleGroup grupoTipo = new ToggleGroup();
+        for (ToggleButton opcion : List.of(opPorcentaje, opMontoFijo)) {
+            opcion.getStyleClass().add("opcion-pastilla");
+            opcion.setToggleGroup(grupoTipo);
+        }
+        // Siempre queda uno elegido: un clic en el elegido no lo apaga.
+        grupoTipo.selectedToggleProperty().addListener((obs, anterior, nueva) -> {
+            if (nueva == null && anterior != null) anterior.setSelected(true);
+        });
+        (descuentoEspecialTipo == TipoDescuento.MONTO_FIJO ? opMontoFijo : opPorcentaje).setSelected(true);
+
+        TextField txtValor = ModalHelper.campoTexto("0");
+        txtValor.setPrefWidth(140);
+        txtValor.setTextFormatter(new TextFormatter<>(change ->
+            change.getControlNewText().matches("\\d{0,7}(\\.\\d{0,2})?") ? change : null));
+        if (descuentoEspecialValor != null) {
+            // Sin decimales de más ni separador de miles, que el campo no acepta: 10, 12.5, 1500.
+            txtValor.setText(new java.math.BigDecimal(String.valueOf(descuentoEspecialValor))
+                .stripTrailingZeros().toPlainString());
+        }
+        Label lblValor = etiqueta("PORCENTAJE (%) *", "label-pequeno");
+        VBox campoValor = new VBox(5, lblValor, txtValor);
+        HBox filaTipo = new HBox(8, opPorcentaje, opMontoFijo);
+        filaTipo.setAlignment(Pos.CENTER_LEFT);
+        Region espacioTipo = new Region();
+        HBox.setHgrow(espacioTipo, Priority.ALWAYS);
+        HBox filaValor = new HBox(12, new VBox(5, etiqueta("TIPO DE DESCUENTO", "label-pequeno"), filaTipo),
+            espacioTipo, campoValor);
+        filaValor.setAlignment(Pos.BOTTOM_LEFT);
+
+        // Cómo queda: subtotal, descuento y total
+        Label lblSubtotal = etiqueta(TablaPreciosPaquete.dinero(subtotal), "resumen-cobro-valor");
+        Label lblDescuento = etiqueta("−$0.00", "resumen-cobro-valor");
+        lblDescuento.setStyle("-fx-text-fill: #1e8449;");
+        Label lblTotal = etiqueta(TablaPreciosPaquete.dinero(subtotal), "resumen-cobro-total");
+        VBox bloqueTotal = new VBox(2, etiqueta("TOTAL CON DESCUENTO", "label-pequeno"), lblTotal);
+        bloqueTotal.setAlignment(Pos.CENTER_RIGHT);
+        Region espacioResumen = new Region();
+        HBox.setHgrow(espacioResumen, Priority.ALWAYS);
+        HBox resumen = new HBox(24,
+            new VBox(2, etiqueta("SUBTOTAL", "label-pequeno"), lblSubtotal),
+            new VBox(2, etiqueta("DESCUENTO", "label-pequeno"), lblDescuento),
+            espacioResumen, bloqueTotal);
+        resumen.setAlignment(Pos.CENTER_LEFT);
+        resumen.getStyleClass().add("resumen-cobro");
+
+        Label lblError = etiqueta("", "texto-ayuda");
+        lblError.setStyle("-fx-text-fill: #c0392b;");
+        lblError.setWrapText(true);
+        lblError.setMinHeight(Region.USE_PREF_SIZE);
+
+        VBox contenido = new VBox(14,
+            ModalHelper.encabezado("Descuento especial",
+                "Un descuento puntual, p. ej. a un conocido. Se aplica al total de la cotización (paquete, extras "
+                    + "y mejoras), aparte del descuento automático por fecha, y sale en el contrato con su motivo."),
+            ModalHelper.campo("MOTIVO *", txtMotivo), filaValor, resumen, lblError);
+        contenido.setPrefWidth(520);
+        dialog.getDialogPane().setContent(contenido);
+        ModalHelper.aplicarEstilo(dialog, btnDescuentoEspecial.getScene().getWindow());
+        Button aplicarBtn = (Button) dialog.getDialogPane().lookupButton(aplicarButtonType);
+        if (yaTiene && dialog.getDialogPane().lookupButton(quitarButtonType) instanceof Button quitarBtn) {
+            quitarBtn.getStyleClass().setAll("button", "boton-texto-rojo");
+        }
+
+        java.util.function.Supplier<TipoDescuento> tipo = () ->
+            opMontoFijo.isSelected() ? TipoDescuento.MONTO_FIJO : TipoDescuento.PORCENTAJE;
+        java.util.function.Supplier<Double> valor = () -> {
+            String texto = txtValor.getText();
+            return texto == null || texto.isBlank() || texto.equals(".") ? null : Double.valueOf(texto);
+        };
+        Runnable actualizar = () -> {
+            lblValor.setText(tipo.get() == TipoDescuento.PORCENTAJE ? "PORCENTAJE (%) *" : "CANTIDAD ($) *");
+            double monto = DescuentoEspecial.monto(tipo.get(), valor.get(), subtotal);
+            lblDescuento.setText("−" + TablaPreciosPaquete.dinero(monto));
+            lblTotal.setText(TablaPreciosPaquete.dinero(subtotal - monto));
+            String error = null;
+            try {
+                DescuentoEspecial.validar(txtMotivo.getText(), tipo.get(), valor.get(), subtotal);
+            } catch (CotizacionException e) {
+                error = e.getMessage();
+            }
+            lblError.setText(error != null ? error : "");
+            lblError.setVisible(error != null);
+            lblError.setManaged(error != null);
+            aplicarBtn.setDisable(error != null);
+        };
+        grupoTipo.selectedToggleProperty().addListener((obs, anterior, nueva) -> actualizar.run());
+        txtValor.textProperty().addListener((obs, anterior, nuevo) -> actualizar.run());
+        txtMotivo.textProperty().addListener((obs, anterior, nuevo) -> actualizar.run());
+        actualizar.run();
+        dialog.setOnShown(e -> Platform.runLater(txtMotivo::requestFocus));
+
+        dialog.showAndWait().ifPresent(boton -> {
+            if (boton == aplicarButtonType) {
+                descuentoEspecialMotivo = txtMotivo.getText().trim();
+                descuentoEspecialTipo = tipo.get();
+                descuentoEspecialValor = valor.get();
+            } else if (boton == quitarButtonType) {
+                descuentoEspecialMotivo = null;
+                descuentoEspecialTipo = null;
+                descuentoEspecialValor = null;
+            } else {
+                return;
+            }
+            actualizarTotalEstimado();
+        });
     }
 
     // ─── CONFIGURACIÓN LISTA SERVICIOS EXTRAS ──────────
@@ -1298,17 +1773,26 @@ public class CotizacionController {
 
     // ─── CÁLCULO DE TOTAL ESTIMADO ────────────────────────────────────────────
     private void actualizarTotalEstimado() {
-        double total = calcularTotalCotizacionUseCase.ejecutar(
-            precioActual != null ? precioActual.precio() : 0, new ArrayList<>(extrasSeleccionados));
+        TotalCotizacion total = totalConLaCaptura(descuentoEspecialTipo, descuentoEspecialValor);
 
         if (lblTotalEstimado != null) {
-            lblTotalEstimado.setText(String.format("$%,.2f", total));
+            lblTotalEstimado.setText(String.format("$%,.2f", total.total()));
         }
-        actualizarTicket();
+        actualizarTicket(total);
     }
 
-    /** Renglones del ticket: el paquete a precio de lista y, si toca, su descuento antes del total. */
-    private void actualizarTicket() {
+    /** Total con lo capturado en pantalla y el descuento especial indicado (la misma regla que al guardar). */
+    private TotalCotizacion totalConLaCaptura(TipoDescuento tipoDescuento, Double valorDescuento) {
+        return calcularTotalCotizacionUseCase.ejecutar(
+            precioActual != null ? precioActual.precio() : 0, new ArrayList<>(extrasSeleccionados),
+            mejorasSeleccionadas, tipoDescuento, valorDescuento);
+    }
+
+    /**
+     * Renglones del ticket: el paquete a precio de lista, los extras, las mejoras y, si tocan, el
+     * descuento por fecha y el descuento especial antes del total.
+     */
+    private void actualizarTicket(TotalCotizacion total) {
         if (lblTicketPaquete == null) return;
         PaqueteDTO paquete = comboPaquetes != null ? comboPaquetes.getValue() : null;
         lblTicketPaquete.setText(paquete != null ? paquete.getNombre() : "Paquete");
@@ -1320,6 +1804,24 @@ public class CotizacionController {
         if (conDescuento) {
             lblTicketDescuento.setText("Descuento «" + precioActual.descuento() + "»");
             lblTicketDescuentoImporte.setText("−" + TablaPreciosPaquete.dinero(precioActual.montoDescuento()));
+        }
+
+        boolean conMejoras = !mejorasSeleccionadas.isEmpty();
+        boxTicketMejoras.setVisible(conMejoras);
+        boxTicketMejoras.setManaged(conMejoras);
+        lblTicketMejoras.setText(TablaPreciosPaquete.dinero(MejorasCotizacion.subtotal(mejorasSeleccionadas)));
+
+        boolean conEspecial = descuentoEspecialTipo != null;
+        boxTicketDescuentoEspecial.setVisible(conEspecial);
+        boxTicketDescuentoEspecial.setManaged(conEspecial);
+        if (conEspecial) {
+            String porcentaje = descuentoEspecialTipo == TipoDescuento.PORCENTAJE && descuentoEspecialValor != null
+                ? " (" + DescripcionDescuento.valor(TipoDescuento.PORCENTAJE, descuentoEspecialValor) + ")" : "";
+            lblTicketDescuentoEspecial.setText("Descuento especial «" + descuentoEspecialMotivo + "»" + porcentaje);
+            lblTicketDescuentoEspecialImporte.setText("−" + TablaPreciosPaquete.dinero(total.descuentoEspecial()));
+        }
+        if (btnDescuentoEspecial != null) {
+            btnDescuentoEspecial.setText(conEspecial ? "Cambiar descuento especial…" : "Descuento especial…");
         }
     }
 

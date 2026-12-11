@@ -5,6 +5,7 @@
 package com.mycompany.persistencia.dominio;
 
 import com.mycompany.persistencia.enums.EstadoCotizacion;
+import com.mycompany.persistencia.enums.TipoDescuento;
 import com.mycompany.persistencia.enums.TurnoEvento;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -115,5 +116,38 @@ public class Cotizacion {
     /** Indica si la cotización ya guarda su copia del paquete. */
     public boolean tieneCopiaDelPaquete() {
         return paqueteNombre != null;
+    }
+
+    // ── Ajustes negociados con el cliente ────────────────────────────────────
+
+    /** Servicios incluidos del paquete que se cambiaron por otros, cobrando la diferencia. */
+    @ToString.Exclude
+    @OneToMany(mappedBy = "cotizacion", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<CotizacionMejora> mejoras = new ArrayList<>();
+
+    // Descuento especial: uno puntual que da quien cotiza (p. ej. a un conocido), aparte de los
+    // descuentos automáticos por fecha. Se aplica al subtotal (paquete ya con su descuento, extras
+    // y mejoras). Todo es opcional: nulo si la cotización no lo tiene.
+
+    /** Por qué se dio el descuento especial (p. ej. «Conocido de la familia»). */
+    @Column(name = "descuento_especial_motivo")
+    private String descuentoEspecialMotivo;
+
+    /** Porcentaje o monto fijo. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "descuento_especial_tipo", length = 20)
+    private TipoDescuento descuentoEspecialTipo;
+
+    /** El porcentaje (10 = 10 %) o los pesos que se capturaron. */
+    @Column(name = "descuento_especial_valor")
+    private Double descuentoEspecialValor;
+
+    /** Pesos que se descontaron con el descuento especial, calculados al guardar. */
+    @Column(name = "descuento_especial_monto")
+    private Double descuentoEspecialMonto;
+
+    /** Indica si la cotización lleva un descuento especial. */
+    public boolean tieneDescuentoEspecial() {
+        return descuentoEspecialTipo != null && descuentoEspecialMonto != null && descuentoEspecialMonto > 0;
     }
 }

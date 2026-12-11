@@ -36,7 +36,8 @@ public class ListarCotizacionesUseCase {
     public CotizacionDTO obtenerPorId(Long id) {
         if (id == null) return null;
         return cotizacionRepository.findById(id)
-            .map(CotizacionMapper::toDTO)
+            // Con lo que incluía el paquete y sus mejoras: es la cotización que se abre para editar.
+            .map(CotizacionMapper::toDTOCompleto)
             .orElse(null);
     }
 }

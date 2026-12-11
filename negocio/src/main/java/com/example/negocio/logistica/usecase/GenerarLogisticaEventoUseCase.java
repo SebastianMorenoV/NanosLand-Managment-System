@@ -174,12 +174,13 @@ public class GenerarLogisticaEventoUseCase {
     /**
      * Lo contratado, en las partes que llevan cada una su registro: un servicio del paquete (con la
      * comida elegida, una porción por persona) o un extra con sus datos. Lo del paquete es lo que
-     * incluía al venderse (su copia en la cotización), no como esté hoy en el catálogo.
+     * incluía al venderse (su copia en la cotización), no como esté hoy en el catálogo, con las
+     * mejoras en lugar de los servicios que cambiaron.
      */
     public List<Parte> partesContratadas(Cotizacion cotizacion) {
         Map<Long, Servicio> serviciosPaquete = new LinkedHashMap<>();
         Map<Long, Integer> cantidadesPaquete = new LinkedHashMap<>();
-        for (PaqueteCotizado.Incluido incluido : PaqueteCotizado.serviciosIncluidos(cotizacion)) {
+        for (PaqueteCotizado.Incluido incluido : PaqueteCotizado.serviciosAEntregar(cotizacion)) {
             if (incluido.servicio() == null) continue;
             serviciosPaquete.put(incluido.servicio().getId(), incluido.servicio());
             cantidadesPaquete.merge(incluido.servicio().getId(), Math.max(1, incluido.cantidad()), Integer::sum);

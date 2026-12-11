@@ -1,7 +1,8 @@
 package com.mycompany.persistencia.enums;
 
 /**
- * Cómo se calcula un descuento sobre el precio de un paquete.
+ * Cómo se calcula un descuento: sobre el precio de un paquete (descuentos por fecha) o sobre el
+ * subtotal de una cotización (descuento especial).
  */
 public enum TipoDescuento {
 

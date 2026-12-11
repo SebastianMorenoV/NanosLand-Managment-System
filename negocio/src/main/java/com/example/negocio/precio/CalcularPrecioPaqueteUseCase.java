@@ -2,6 +2,7 @@ package com.example.negocio.precio;
 
 import com.example.negocio.exception.CotizacionException;
 import com.mycompany.persistencia.dominio.Cotizacion;
+import com.mycompany.persistencia.dominio.CotizacionMejora;
 import com.mycompany.persistencia.dominio.DetalleCotizacion;
 import com.mycompany.persistencia.dominio.Paquete;
 import com.mycompany.persistencia.dominio.PaquetePrecio;
@@ -143,7 +144,8 @@ public class CalcularPrecioPaqueteUseCase {
 
     /**
      * Precio pactado del paquete (ya con descuento). En cotizaciones anteriores a este dato se
-     * deduce del total menos los extras, igual que siempre lo mostró el estado de cuenta.
+     * deduce del total menos los extras, igual que siempre lo mostró el estado de cuenta (y menos
+     * las mejoras y más el descuento especial, aunque esas cotizaciones no los tienen).
      */
     public static double precioPactado(Cotizacion cotizacion) {
         if (cotizacion.getPrecioPaquete() != null) {
@@ -152,7 +154,11 @@ public class CalcularPrecioPaqueteUseCase {
         double extras = cotizacion.getServiciosExtra() == null ? 0 : cotizacion.getServiciosExtra().stream()
                 .mapToDouble(DetalleCotizacion::getSubtotal)
                 .sum();
-        return Dinero.aCentavos(Math.max(0, cotizacion.getTotal() - extras));
+        double mejoras = cotizacion.getMejoras() == null ? 0 : cotizacion.getMejoras().stream()
+                .mapToDouble(CotizacionMejora::getPrecio)
+                .sum();
+        double descuentoEspecial = cotizacion.getDescuentoEspecialMonto() != null ? cotizacion.getDescuentoEspecialMonto() : 0;
+        return Dinero.aCentavos(Math.max(0, cotizacion.getTotal() - extras - mejoras + descuentoEspecial));
     }
 
     private PrecioPaquete conDescuento(Paquete paquete, double precioLista, LocalDate fechaEvento) {

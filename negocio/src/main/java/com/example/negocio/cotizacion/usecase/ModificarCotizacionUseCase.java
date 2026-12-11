@@ -8,12 +8,14 @@ import com.example.negocio.evento.usecase.HorarioEvento;
 import com.example.negocio.exception.CotizacionException;
 import com.example.negocio.logistica.usecase.GenerarLogisticaEventoUseCase;
 import com.example.negocio.precio.CalcularPrecioPaqueteUseCase;
-import com.example.negocio.precio.Dinero;
+import com.example.negocio.precio.DescuentoEspecial;
 import com.example.negocio.precio.PrecioPaquete;
 import com.mycompany.common.dtos.CotizacionDTO;
+import com.mycompany.common.dtos.MejoraServicioDTO;
 import com.mycompany.common.mapper.CotizacionMapper;
 import com.mycompany.persistencia.dominio.Cliente;
 import com.mycompany.persistencia.dominio.Cotizacion;
+import com.mycompany.persistencia.dominio.CotizacionMejora;
 import com.mycompany.persistencia.dominio.DetalleCotizacion;
 import com.mycompany.persistencia.dominio.Paquete;
 import com.mycompany.persistencia.dominio.Servicio;
@@ -127,6 +129,15 @@ public class ModificarCotizacionUseCase {
                 .filter(d -> d.getServicio() != null)
                 .map(d -> d.getServicio().getId())
                 .collect(Collectors.toSet());
+        // Igual con los servicios que ya entregaba como mejora del paquete.
+        Set<Long> mejorasYaContratadas = existente.getMejoras() == null ? Set.of()
+            : existente.getMejoras().stream()
+                .filter(m -> m != null && m.getServicioMejora() != null)
+                .map(m -> m.getServicioMejora().getId())
+                .collect(Collectors.toSet());
+        // Sin mejoras en el DTO (null) se conservan las que tenía; se vuelven a revisar contra el paquete.
+        List<MejoraServicioDTO> mejorasCapturadas = dto.getMejoras() != null ? dto.getMejoras()
+            : MejorasCotizacion.comoSeCapturaron(existente.getMejoras());
 
         // ── Validación: no duplicar turno (excluyendo la cotización actual) ─
         LocalDate fechaNueva = dto.getFecha();
@@ -184,10 +195,17 @@ public class ModificarCotizacionUseCase {
         // o al cancelar/eliminar. Así una cotización ya pagada no puede volver
         // a BORRADOR porque la pantalla tenga un estado desactualizado.
 
-        // ── Persistencia de servicios extra + recálculo total ────────────
+        // ── Persistencia de servicios extra y mejoras + recálculo total ──
         List<DetalleCotizacion> detallesEntidad = LineasExtraCotizacion.construir(
             dto.getDetalles(), existente, servicioRepository, extrasYaContratados);
-        double total = Dinero.aCentavos(precioPaquete + LineasExtraCotizacion.total(detallesEntidad));
+        // Las mejoras se revisan contra la copia del paquete, ya renovada arriba si cambió la selección.
+        List<CotizacionMejora> mejoras = MejorasCotizacion.construir(
+            mejorasCapturadas, existente, servicioRepository, mejorasYaContratadas);
+        TotalCotizacion desglose = TotalCotizacion.de(precioPaquete, LineasExtraCotizacion.total(detallesEntidad),
+            MejorasCotizacion.total(mejoras), dto.getDescuentoEspecialTipo(), dto.getDescuentoEspecialValor());
+        DescuentoEspecial.validar(dto.getDescuentoEspecialMotivo(), dto.getDescuentoEspecialTipo(),
+            dto.getDescuentoEspecialValor(), desglose.subtotal());
+        double total = desglose.total();
 
         // Limpiar y agregar a la colección existente en lugar de reemplazarla (Evita el error de orphan deletion)
         if (existente.getServiciosExtra() != null) {
@@ -196,6 +214,14 @@ public class ModificarCotizacionUseCase {
         } else {
             existente.setServiciosExtra(detallesEntidad);
         }
+        if (existente.getMejoras() != null) {
+            existente.getMejoras().clear();
+            existente.getMejoras().addAll(mejoras);
+        } else {
+            existente.setMejoras(mejoras);
+        }
+        DescuentoEspecial.guardarEn(existente, dto.getDescuentoEspecialMotivo(), dto.getDescuentoEspecialTipo(),
+            dto.getDescuentoEspecialValor(), desglose.descuentoEspecial());
         
         // Validación para cotizaciones Vigentes (que no baje del anticipo mínimo ni de lo ya abonado)
         if (existente.getEstado() == EstadoCotizacion.VIGENTE) {

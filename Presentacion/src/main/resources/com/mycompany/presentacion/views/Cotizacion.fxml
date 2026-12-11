@@ -153,6 +153,19 @@
                     </HBox>
                     <Label fx:id="lblDetallesPaquete" text="Los detalles aparecerán aquí" style="-fx-text-fill: #7f8c8d;"/>
                 </VBox>
+
+                <!-- Mejoras: un servicio incluido del paquete cambiado por otro, cobrando la diferencia -->
+                <VBox fx:id="boxMejoras" spacing="6" visible="false" managed="false">
+                    <HBox alignment="CENTER_LEFT" spacing="10">
+                        <Label text="MEJORAS AL PAQUETE" styleClass="label-pequeno"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="btnMejorarServicio" text="+ Mejorar un servicio incluido" minWidth="-Infinity"
+                                styleClass="boton-azul-claro" onAction="#abrirDialogoMejora"/>
+                    </HBox>
+                    <Label fx:id="lblSinMejoras" wrapText="true" styleClass="texto-ayuda"
+                           text="¿El cliente quiere más de un servicio del paquete (p. ej. la payasita por 3 horas en lugar de 2)? Cámbielo aquí y cobre solo la diferencia."/>
+                    <VBox fx:id="listaMejoras" spacing="4"/>
+                </VBox>
             </VBox>
 
             <!-- SERVICIOS EXTRAS -->
@@ -169,8 +182,15 @@
 
                 <Label text="Mantén presionada la tecla Ctrl para seleccionar varios extras" style="-fx-text-fill: #7f8c8d; -fx-font-size: 11px;"/>
                 <ListView fx:id="listaServiciosExtras" VBox.vgrow="ALWAYS" prefHeight="150" minHeight="50" styleClass="lista-moderna" />
-                <!-- Desglose como ticket: paquete, extras, descuento y total -->
-                <HBox alignment="BOTTOM_RIGHT">
+                <!-- Desglose como ticket: paquete, extras, mejoras, descuentos y total -->
+                <HBox alignment="BOTTOM_RIGHT" spacing="12">
+                    <!-- Descuento puntual (p. ej. a un conocido), aparte de los automáticos por fecha -->
+                    <Button fx:id="btnDescuentoEspecial" text="Descuento especial…" minWidth="-Infinity"
+                            styleClass="boton-azul-claro" onAction="#abrirDialogoDescuentoEspecial">
+                        <graphic>
+                            <SVGPath content="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z" fill="#1a82b8" scaleX="0.6" scaleY="0.6"/>
+                        </graphic>
+                    </Button>
                     <VBox spacing="6" minWidth="380" maxWidth="440" HBox.hgrow="ALWAYS" styleClass="ticket">
                         <HBox spacing="10" alignment="CENTER_LEFT">
                             <Label fx:id="lblTicketPaquete" text="Paquete" styleClass="ticket-concepto"/>
@@ -182,6 +202,12 @@
                             <Region HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblSubtotalExtras" text="\$0.00" minWidth="-Infinity" styleClass="ticket-importe"/>
                         </HBox>
+                        <!-- Solo si se mejoró algún servicio incluido del paquete -->
+                        <HBox fx:id="boxTicketMejoras" spacing="10" alignment="CENTER_LEFT" visible="false" managed="false">
+                            <Label text="Mejoras al paquete" styleClass="ticket-concepto"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="lblTicketMejoras" text="\$0.00" minWidth="-Infinity" styleClass="ticket-importe"/>
+                        </HBox>
                         <!-- Solo cuando el paquete lleva descuento por la fecha del evento -->
                         <HBox fx:id="boxTicketDescuento" spacing="10" alignment="CENTER_LEFT" visible="false" managed="false">
                             <Label fx:id="lblTicketDescuento" text="Descuento" wrapText="true" styleClass="ticket-descuento">
@@ -191,6 +217,16 @@
                             </Label>
                             <Region HBox.hgrow="ALWAYS"/>
                             <Label fx:id="lblTicketDescuentoImporte" minWidth="-Infinity" styleClass="ticket-descuento"/>
+                        </HBox>
+                        <!-- Solo si se aplicó un descuento especial -->
+                        <HBox fx:id="boxTicketDescuentoEspecial" spacing="10" alignment="CENTER_LEFT" visible="false" managed="false">
+                            <Label fx:id="lblTicketDescuentoEspecial" text="Descuento especial" wrapText="true" styleClass="ticket-descuento">
+                                <graphic>
+                                    <SVGPath content="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z" fill="#1e8449" scaleX="0.6" scaleY="0.6"/>
+                                </graphic>
+                            </Label>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="lblTicketDescuentoEspecialImporte" minWidth="-Infinity" styleClass="ticket-descuento"/>
                         </HBox>
                         <HBox spacing="10" alignment="CENTER_LEFT" styleClass="ticket-renglon-total">
                             <Label text="TOTAL ESTIMADO" styleClass="ticket-total-titulo"/>

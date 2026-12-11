@@ -1,6 +1,7 @@
 package com.example.negocio.cotizacion.usecase;
 
 import com.mycompany.persistencia.dominio.Cotizacion;
+import com.mycompany.persistencia.dominio.CotizacionMejora;
 import com.mycompany.persistencia.dominio.CotizacionServicioIncluido;
 import com.mycompany.persistencia.dominio.Paquete;
 import com.mycompany.persistencia.dominio.PaqueteServicio;
@@ -65,7 +66,30 @@ public final class PaqueteCotizado {
         return cotizacion.getPaquete() != null ? cotizacion.getPaquete().getDescripcion() : null;
     }
 
-    /** Servicios que incluía el paquete vendido, con su cantidad. */
+    /**
+     * Lo que se entrega del paquete vendido: sus servicios incluidos, con el servicio de cada mejora
+     * en lugar del que cambió (p. ej. la payasita de 3 horas en lugar de la de 2). Es lo que lleva la
+     * logística del evento.
+     */
+    public static List<Incluido> serviciosAEntregar(Cotizacion cotizacion) {
+        List<Incluido> incluidos = serviciosIncluidos(cotizacion);
+        if (cotizacion.getMejoras() == null || cotizacion.getMejoras().isEmpty()) {
+            return incluidos;
+        }
+        List<Incluido> aEntregar = new ArrayList<>();
+        for (Incluido incluido : incluidos) {
+            CotizacionMejora mejora = incluido.servicio() == null ? null : cotizacion.getMejoras().stream()
+                .filter(m -> m != null && m.getServicioOriginal() != null && m.getServicioMejora() != null
+                    && incluido.servicio().getId() != null
+                    && incluido.servicio().getId().equals(m.getServicioOriginal().getId()))
+                .findFirst().orElse(null);
+            aEntregar.add(mejora == null ? incluido
+                : new Incluido(mejora.getServicioMejora(), mejora.getNombreMejora(), incluido.cantidad()));
+        }
+        return aEntregar;
+    }
+
+    /** Servicios que incluía el paquete vendido, con su cantidad (sin las mejoras). */
     public static List<Incluido> serviciosIncluidos(Cotizacion cotizacion) {
         List<Incluido> incluidos = new ArrayList<>();
         if (cotizacion.tieneCopiaDelPaquete()) {

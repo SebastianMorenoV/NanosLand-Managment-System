@@ -6,7 +6,14 @@ package com.mycompany.common.mapper;
 
 
 import com.mycompany.common.dtos.CotizacionDTO;
+import com.mycompany.common.dtos.MejoraServicioDTO;
+import com.mycompany.common.dtos.PaqueteServicioDTO;
+import com.mycompany.common.dtos.ServicioDTO;
 import com.mycompany.persistencia.dominio.Cotizacion;
+import com.mycompany.persistencia.dominio.CotizacionMejora;
+import com.mycompany.persistencia.dominio.CotizacionServicioIncluido;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Collectors;
 
 public class CotizacionMapper {
@@ -50,11 +57,51 @@ public class CotizacionMapper {
         dto.setPrecioLista(cotizacion.getPrecioLista());
         dto.setDescuentoNombre(cotizacion.getDescuentoNombre());
         dto.setDescuentoMonto(cotizacion.getDescuentoMonto());
+        dto.setDescuentoEspecialMotivo(cotizacion.getDescuentoEspecialMotivo());
+        dto.setDescuentoEspecialTipo(cotizacion.getDescuentoEspecialTipo());
+        dto.setDescuentoEspecialValor(cotizacion.getDescuentoEspecialValor());
+        dto.setDescuentoEspecialMonto(cotizacion.getDescuentoEspecialMonto());
         if (cotizacion.getServiciosExtra() != null) {
             dto.setDetalles(cotizacion.getServiciosExtra().stream()
                 .map(DetalleCotizacionMapper::toDTO)
                 .collect(Collectors.toList()));
         }
+        return dto;
+    }
+
+    /**
+     * Como {@link #toDTO}, más lo que se necesita para editarla: los servicios que incluía el paquete
+     * como se vendió y sus mejoras. Aparte porque son dos consultas más por cotización y la lista de
+     * cotizaciones no los usa.
+     */
+    public static CotizacionDTO toDTOCompleto(Cotizacion cotizacion) {
+        CotizacionDTO dto = toDTO(cotizacion);
+        if (dto == null) return null;
+        if (cotizacion.tieneCopiaDelPaquete() && cotizacion.getServiciosIncluidos() != null) {
+            List<PaqueteServicioDTO> incluidos = new ArrayList<>();
+            for (CotizacionServicioIncluido copia : cotizacion.getServiciosIncluidos()) {
+                if (copia == null || copia.getServicio() == null) continue;
+                ServicioDTO servicio = ServicioMapper.toDTO(copia.getServicio());
+                // El nombre como se vendió, aunque el servicio se haya renombrado después.
+                servicio.setNombre(copia.getNombre());
+                incluidos.add(new PaqueteServicioDTO(null, servicio, copia.getCantidad(), 0));
+            }
+            dto.setServiciosIncluidos(incluidos);
+        }
+        List<MejoraServicioDTO> mejoras = new ArrayList<>();
+        if (cotizacion.getMejoras() != null) {
+            for (CotizacionMejora m : cotizacion.getMejoras()) {
+                if (m == null) continue;
+                MejoraServicioDTO mejora = new MejoraServicioDTO();
+                mejora.setServicioOriginalId(m.getServicioOriginal() != null ? m.getServicioOriginal().getId() : null);
+                mejora.setNombreOriginal(m.getNombreOriginal());
+                mejora.setServicioMejoraId(m.getServicioMejora() != null ? m.getServicioMejora().getId() : null);
+                mejora.setNombreMejora(m.getNombreMejora());
+                mejora.setPrecio(m.getPrecio());
+                mejoras.add(mejora);
+            }
+        }
+        dto.setMejoras(mejoras);
         return dto;
     }
 

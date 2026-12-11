@@ -132,14 +132,23 @@ public class GenerarComprobanteUseCase {
 
             Font lineTitleFont = new Font(Font.HELVETICA, 11, Font.BOLD);
             document.add(new Paragraph("SERVICIOS ADICIONALES", lineTitleFont));
-            if (detalles != null && !detalles.isEmpty()) {
+            boolean conExtras = detalles != null && !detalles.isEmpty();
+            boolean conMejoras = cotizacion.getMejoras() != null && !cotizacion.getMejoras().isEmpty();
+            if (conExtras) {
                 // Un renglón por servicio: las cotizaciones viejas guardaban cada unidad aparte.
                 for (var r : ExtrasCotizacion.paraMostrar(detalles)) {
                     String nombre = r.servicio() != null ? r.servicio().getNombre() : "Servicio";
                     document.add(new Paragraph(nombre + "   x" + r.cantidad() + "   -   "
                             + money.format(r.precioUnitario()), normalFont));
                 }
-            } else {
+            }
+            if (conMejoras) {
+                for (var mejora : cotizacion.getMejoras()) {
+                    document.add(new Paragraph("Mejora: " + MejorasCotizacion.descripcion(mejora) + "   -   "
+                            + money.format(mejora.getPrecio()), normalFont));
+                }
+            }
+            if (!conExtras && !conMejoras) {
                 document.add(new Paragraph("Sin servicios adicionales.", normalFont));
             }
 
@@ -149,12 +158,22 @@ public class GenerarComprobanteUseCase {
             totales.setWidthPercentage(100);
             totales.setWidths(new int[]{1, 2});
 
-            // Como en un ticket: subtotal, el descuento del paquete y el total.
+            // Como en un ticket: subtotal, los descuentos (el del paquete y el especial) y el total.
             var precioPaquete = com.example.negocio.precio.CalcularPrecioPaqueteUseCase.pactado(cotizacion);
-            if (paquete != null && precioPaquete.tieneDescuento()) {
-                addRow(totales, "SUBTOTAL:", money.format(total + precioPaquete.montoDescuento()), boldFont, normalFont);
+            boolean descuentoPaquete = paquete != null && precioPaquete.tieneDescuento();
+            String descuentoEspecial = com.example.negocio.precio.DescuentoEspecial.descripcion(cotizacion);
+            double montoEspecial = descuentoEspecial != null ? cotizacion.getDescuentoEspecialMonto() : 0;
+            if (descuentoPaquete || descuentoEspecial != null) {
+                addRow(totales, "SUBTOTAL:", money.format(total + montoEspecial
+                        + (descuentoPaquete ? precioPaquete.montoDescuento() : 0)), boldFont, normalFont);
+            }
+            if (descuentoPaquete) {
                 addRow(totales, "DESCUENTO:", "-" + money.format(precioPaquete.montoDescuento())
                         + " (" + precioPaquete.descuento() + ")", boldFont, normalFont);
+            }
+            if (descuentoEspecial != null) {
+                addRow(totales, "DESC. ESPECIAL:", "-" + money.format(montoEspecial)
+                        + " (" + descuentoEspecial + ")", boldFont, normalFont);
             }
             addRow(totales, "TOTAL:", money.format(total), boldFont, normalFont);
             addRow(totales, "ANTICIPO:", money.format(anticipo), boldFont, normalFont);
