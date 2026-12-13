@@ -40,6 +40,22 @@ public interface EventoRepository extends JpaRepository<Evento, Long>{
         @org.springframework.data.repository.query.Param("fin") LocalDate fin
     );
 
+    /**
+     * Eventos de un periodo en los estados dados, con su cotización y cliente ya cargados.
+     * Sirve para el calendario de cobranza.
+     */
+    @org.springframework.data.jpa.repository.Query(
+        "SELECT e FROM Evento e " +
+        "JOIN FETCH e.cotizacion c " +
+        "JOIN FETCH c.cliente " +
+        "WHERE e.fecha BETWEEN :inicio AND :fin AND e.estado IN :estados " +
+        "ORDER BY e.fecha, e.horaInicio, e.id"
+    )
+    List<Evento> findConClienteEntre(
+        @org.springframework.data.repository.query.Param("inicio") LocalDate inicio,
+        @org.springframework.data.repository.query.Param("fin") LocalDate fin,
+        @org.springframework.data.repository.query.Param("estados") java.util.Collection<EstadoEvento> estados);
+
     List<Evento> findByEstadoNot(EstadoEvento estado);
 
     List<Evento> findByEstadoIn(java.util.Collection<EstadoEvento> estados);

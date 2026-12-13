@@ -16,6 +16,7 @@ import com.mycompany.persistencia.dominio.Cotizacion;
 import com.mycompany.persistencia.dominio.CotizacionMejora;
 import com.mycompany.persistencia.dominio.Evento;
 import com.mycompany.persistencia.dominio.Pago;
+import com.mycompany.persistencia.enums.EstadoEvento;
 import com.mycompany.persistencia.repository.CargoExtraRepository;
 import com.mycompany.persistencia.repository.EventoRepository;
 import com.mycompany.persistencia.repository.PagoRepository;
@@ -25,7 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -123,21 +126,31 @@ public class ConsultarEstadoCuentaUseCase {
             dto.setDescuentoPaqueteNombre(precio.descuento());
             dto.setDescuentoPaqueteMonto(precio.montoDescuento());
         }
-        double granTotal = cotizacion.getTotal() + totalCargos;
-        dto.setGranTotal(granTotal);
-        dto.setSaldoPendiente(granTotal - totalPagado);
+        SaldoEvento saldo = SaldoEvento.de(cotizacion.getTotal(), totalCargos, totalPagado);
+        dto.setGranTotal(saldo.granTotal());
+        // Un evento cancelado ya no debe nada: el cliente pierde lo pagado y no se le cobra el resto.
+        boolean cancelado = esCancelado(evento.getEstado());
+        dto.setCancelado(cancelado);
+        dto.setSaldoPendiente(cancelado ? 0 : saldo.pendiente());
 
         return dto;
+    }
+
+    static boolean esCancelado(EstadoEvento estado) {
+        return estado == EstadoEvento.CANCELADO || estado == EstadoEvento.CANCELADO_TARDIO;
     }
 
     @Transactional(readOnly = true)
     public List<Evento> obtenerEventosCobranza() {
         // Un borrador (TENTATIVO) todavía no es una venta: se maneja desde Cotizaciones.
-        List<Evento> eventos = eventoRepository.findByEstadoIn(List.of(
-            com.mycompany.persistencia.enums.EstadoEvento.CONFIRMADO,
-            com.mycompany.persistencia.enums.EstadoEvento.EN_CURSO,
-            com.mycompany.persistencia.enums.EstadoEvento.FINALIZADO,
-            com.mycompany.persistencia.enums.EstadoEvento.CANCELADO_TARDIO));
+        // De los cancelados solo salen los que dejaron dinero (el cliente lo perdió); uno
+        // sin pagos no tiene nada que consultar.
+        Set<Long> conPagos = new HashSet<>(pagoRepository.findCotizacionIdsConPagos());
+        List<Evento> eventos = new ArrayList<>(eventoRepository.findByEstadoIn(List.of(
+            EstadoEvento.CONFIRMADO, EstadoEvento.EN_CURSO, EstadoEvento.FINALIZADO,
+            EstadoEvento.CANCELADO, EstadoEvento.CANCELADO_TARDIO)));
+        eventos.removeIf(e -> esCancelado(e.getEstado())
+            && (e.getCotizacion() == null || !conPagos.contains(e.getCotizacion().getId())));
         eventos.forEach(e -> {
             if (e.getCotizacion() != null) {
                 org.hibernate.Hibernate.initialize(e.getCotizacion());

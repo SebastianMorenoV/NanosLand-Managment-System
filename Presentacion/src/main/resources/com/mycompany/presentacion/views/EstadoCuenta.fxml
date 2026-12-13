@@ -3,83 +3,209 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.shape.SVGPath?>
-<HBox spacing="20" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.mycompany.presentacion.controllers.EstadoCuentaController">
-    <padding><Insets top="30" right="40" bottom="30" left="40"/></padding>
+<VBox fx:id="raiz" spacing="15" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.mycompany.presentacion.controllers.EstadoCuentaController">
+    <padding><Insets top="28" right="36" bottom="24" left="36"/></padding>
 
-    <!-- Panel Izquierdo: Lista de Eventos -->
-    <VBox prefWidth="300" minWidth="250" spacing="15">
-        <HBox alignment="CENTER_LEFT" spacing="10">
-            <Label text="Estado de Cuenta" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;">
+    <fx:define>
+        <ToggleGroup fx:id="grupoVista"/>
+    </fx:define>
+
+    <!-- Encabezado y pestañas -->
+    <HBox alignment="CENTER_LEFT" spacing="8">
+        <VBox HBox.hgrow="ALWAYS" spacing="2">
+            <Label text="Estado de Cuenta" style="-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;">
                 <graphic>
-                    <SVGPath content="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z" fill="#2c3e50" scaleX="1.0" scaleY="1.0"/>
+                    <SVGPath content="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z" fill="#2c3e50"/>
                 </graphic>
             </Label>
-        </HBox>
-        <TextField fx:id="txtBuscar" promptText="Buscar por folio o cliente..." styleClass="text-field-moderno"/>
-        
-        <VBox styleClass="panel-cotizaciones" VBox.vgrow="ALWAYS">
-            <ListView fx:id="listaEventos" VBox.vgrow="ALWAYS"/>
+            <Label fx:id="lblAyuda" style="-fx-text-fill: #7f8c8d; -fx-font-size: 13px;"/>
         </VBox>
-    </VBox>
+        <ToggleButton fx:id="btnVistaCalendario" text="Calendario" minWidth="-Infinity" styleClass="pestana" toggleGroup="$grupoVista"/>
+        <ToggleButton fx:id="btnVistaFechas" text="Por fechas" minWidth="-Infinity" styleClass="pestana" toggleGroup="$grupoVista"/>
+        <ToggleButton fx:id="btnVistaCliente" text="Por cliente" minWidth="-Infinity" styleClass="pestana" toggleGroup="$grupoVista"/>
+    </HBox>
 
-    <!-- Panel Derecho: Desglose Financiero -->
-    <VBox fx:id="panelDetalle" HBox.hgrow="ALWAYS" spacing="15" visible="false">
-        <Label text="Desglose Financiero del Evento" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
-        
-        <!-- Resumen Cabecera -->
-        <HBox styleClass="tarjeta-blanca" spacing="20">
-            <VBox spacing="5" HBox.hgrow="ALWAYS">
-                <Label fx:id="lblFolio" text="Folio: " style="-fx-font-weight: bold; -fx-text-fill: #1a82b8;"/>
-                <Label fx:id="lblCliente" text="Cliente: "/>
+    <StackPane VBox.vgrow="ALWAYS" minHeight="0">
+
+        <!-- ============ CALENDARIO DE COBRANZA ============ -->
+        <VBox fx:id="vistaCalendario" spacing="12" minHeight="0">
+            <HBox styleClass="tarjeta-blanca" alignment="CENTER_LEFT" spacing="20">
+                <HBox alignment="CENTER" spacing="14">
+                    <Button text="&#8592;" styleClass="boton-nav-mes" onAction="#mesAnterior"/>
+                    <Label fx:id="lblMesAnio" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #2c3e50; -fx-min-width: 150px; -fx-alignment: CENTER;"/>
+                    <Button text="&#8594;" styleClass="boton-nav-mes" onAction="#mesSiguiente"/>
+                    <Button text="Hoy" styleClass="boton-texto-gris" onAction="#irAHoy"/>
+                </HBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <VBox alignment="CENTER_RIGHT" spacing="2">
+                    <Label fx:id="lblPorCobrarMes" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
+                    <Label fx:id="lblVencidoMes" style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #c0392b;"/>
+                </VBox>
+            </HBox>
+
+            <HBox alignment="CENTER_LEFT" spacing="16">
+                <HBox alignment="CENTER_LEFT" spacing="5">
+                    <Label text="&#11044;" style="-fx-text-fill: #27ae60; -fx-font-size: 9px;"/>
+                    <Label text="Pagado" styleClass="label-pequeno"/>
+                </HBox>
+                <HBox alignment="CENTER_LEFT" spacing="5">
+                    <Label text="&#11044;" style="-fx-text-fill: #f39c12; -fx-font-size: 9px;"/>
+                    <Label text="Debe, en plazo (la fecha es el último día para liquidar)" styleClass="label-pequeno"/>
+                </HBox>
+                <HBox alignment="CENTER_LEFT" spacing="5">
+                    <Label text="&#11044;" style="-fx-text-fill: #e74c3c; -fx-font-size: 9px;"/>
+                    <Label text="Vencido: ya debía estar liquidado" styleClass="label-pequeno"/>
+                </HBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Clic en un evento para ver su desglose" styleClass="label-pequeno"/>
+            </HBox>
+
+            <VBox styleClass="tarjeta-blanca" VBox.vgrow="ALWAYS" minHeight="0" spacing="4">
+                <!-- Días de la semana: fuera del área que se desplaza, para que siempre se vean -->
+                <GridPane hgap="6">
+                    <columnConstraints>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                    </columnConstraints>
+                    <Label text="LUN" styleClass="dia-semana-header" GridPane.columnIndex="0"/>
+                    <Label text="MAR" styleClass="dia-semana-header" GridPane.columnIndex="1"/>
+                    <Label text="MIÉ" styleClass="dia-semana-header" GridPane.columnIndex="2"/>
+                    <Label text="JUE" styleClass="dia-semana-header" GridPane.columnIndex="3"/>
+                    <Label text="VIE" styleClass="dia-semana-header" GridPane.columnIndex="4"/>
+                    <Label text="SÁB" styleClass="dia-semana-header" GridPane.columnIndex="5"/>
+                    <Label text="DOM" styleClass="dia-semana-header" GridPane.columnIndex="6"/>
+                </GridPane>
+                <!-- Las semanas llenan el alto disponible; solo se desplaza si no caben -->
+                <ScrollPane fx:id="scrollCalendario" fitToWidth="true" fitToHeight="true" VBox.vgrow="ALWAYS" minHeight="0"
+                            hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                            style="-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;">
+                    <GridPane fx:id="gridCalendario" hgap="6" vgap="6">
+                        <columnConstraints>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="14.28"/>
+                        </columnConstraints>
+                    </GridPane>
+                </ScrollPane>
             </VBox>
-            <VBox spacing="5" HBox.hgrow="ALWAYS">
-                <Label fx:id="lblFecha" text="Fecha: "/>
-                <Label fx:id="lblEstado" text="Estado: " style="-fx-font-weight: bold;"/>
+        </VBox>
+
+        <!-- ============ COBRANZA POR RANGO DE FECHAS ============ -->
+        <VBox fx:id="vistaFechas" spacing="12" minHeight="0" visible="false" managed="false">
+            <HBox styleClass="tarjeta-blanca" alignment="CENTER_LEFT" spacing="10">
+                <Label text="Desde"/>
+                <DatePicker fx:id="dpDesde" prefWidth="140" styleClass="text-field-moderno"/>
+                <Label text="Hasta"/>
+                <DatePicker fx:id="dpHasta" prefWidth="140" styleClass="text-field-moderno"/>
+                <CheckBox fx:id="chkSoloConSaldo" text="Solo los que deben" selected="true"/>
+                <Button text="Buscar" styleClass="boton-azul" onAction="#buscarRango"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <VBox alignment="CENTER_RIGHT" spacing="2">
+                    <Label fx:id="lblPorCobrarRango" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
+                    <Label fx:id="lblVencidoRango" style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #c0392b;"/>
+                </VBox>
+            </HBox>
+
+            <VBox styleClass="tarjeta-blanca" VBox.vgrow="ALWAYS" spacing="8" minHeight="0">
+                <TableView fx:id="tablaRango" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="colFecha" text="Fecha" prefWidth="95" style="-fx-alignment: CENTER;"/>
+                        <TableColumn fx:id="colTurno" text="Turno" prefWidth="90" style="-fx-alignment: CENTER;"/>
+                        <TableColumn fx:id="colFolio" text="Folio" prefWidth="100" style="-fx-alignment: CENTER;"/>
+                        <TableColumn fx:id="colCliente" text="Cliente" prefWidth="180"/>
+                        <TableColumn fx:id="colFestejado" text="Festejado" prefWidth="140"/>
+                        <TableColumn fx:id="colTotal" text="Total" prefWidth="100" style="-fx-alignment: CENTER_RIGHT;"/>
+                        <TableColumn fx:id="colPagado" text="Pagado" prefWidth="100" style="-fx-alignment: CENTER_RIGHT;"/>
+                        <TableColumn fx:id="colSaldo" text="Saldo" prefWidth="100" style="-fx-alignment: CENTER_RIGHT;"/>
+                        <TableColumn fx:id="colLimite" text="Liquidar antes de" prefWidth="120" style="-fx-alignment: CENTER;"/>
+                        <TableColumn fx:id="colEstadoCobro" text="Estado" prefWidth="110" style="-fx-alignment: CENTER;"/>
+                    </columns>
+                </TableView>
+                <Label text="Doble clic en un evento para ver su desglose" styleClass="label-pequeno"/>
+            </VBox>
+        </VBox>
+
+        <!-- ============ POR CLIENTE: lista y desglose ============ -->
+        <HBox fx:id="vistaCliente" spacing="20" visible="false" managed="false">
+            <!-- Panel Izquierdo: Lista de Eventos -->
+            <VBox prefWidth="300" minWidth="250" spacing="15">
+                <TextField fx:id="txtBuscar" promptText="Buscar por folio o cliente..." styleClass="text-field-moderno"/>
+                <VBox styleClass="panel-cotizaciones" VBox.vgrow="ALWAYS">
+                    <ListView fx:id="listaEventos" VBox.vgrow="ALWAYS"/>
+                </VBox>
+            </VBox>
+
+            <!-- Panel Derecho: Desglose Financiero -->
+            <VBox fx:id="panelDetalle" HBox.hgrow="ALWAYS" spacing="15" visible="false">
+                <Label text="Desglose Financiero del Evento" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
+
+                <!-- Resumen Cabecera -->
+                <HBox styleClass="tarjeta-blanca" spacing="20">
+                    <VBox spacing="5" HBox.hgrow="ALWAYS">
+                        <Label fx:id="lblFolio" text="Folio: " style="-fx-font-weight: bold; -fx-text-fill: #1a82b8;"/>
+                        <Label fx:id="lblCliente" text="Cliente: "/>
+                    </VBox>
+                    <VBox spacing="5" HBox.hgrow="ALWAYS">
+                        <Label fx:id="lblFecha" text="Fecha: "/>
+                        <Label fx:id="lblEstado" text="Estado: " style="-fx-font-weight: bold;"/>
+                    </VBox>
+                </HBox>
+
+                <HBox spacing="15" VBox.vgrow="ALWAYS">
+                    <!-- Columna de Cargos -->
+                    <VBox spacing="10" HBox.hgrow="ALWAYS" prefWidth="300">
+                        <VBox styleClass="tarjeta-blanca" spacing="5">
+                            <Label text="PRESUPUESTO ORIGINAL" styleClass="titulo-seccion"/>
+                            <ListView fx:id="listaPresupuesto" prefHeight="130"/>
+                        </VBox>
+                        <VBox styleClass="tarjeta-blanca" spacing="5">
+                            <HBox alignment="CENTER_LEFT">
+                                <Label text="CARGOS EXTRAS" styleClass="titulo-seccion"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button fx:id="btnCargoExtra" text="+ Cargo" styleClass="boton-azul-claro" onAction="#abrirModalCargoExtra" style="-fx-font-size: 10px; -fx-padding: 3 8 3 8;"/>
+                            </HBox>
+                            <ListView fx:id="listaCargos" prefHeight="130"/>
+                        </VBox>
+                    </VBox>
+
+                    <!-- Columna de Pagos y Totales -->
+                    <VBox spacing="10" prefWidth="300" HBox.hgrow="ALWAYS">
+                        <VBox styleClass="tarjeta-blanca" spacing="5">
+                            <Label text="PAGOS REALIZADOS" styleClass="titulo-seccion"/>
+                            <ListView fx:id="listaPagos" prefHeight="170"/>
+                        </VBox>
+
+                        <!-- Totales Consolidados -->
+                        <VBox styleClass="tarjeta-blanca" spacing="10">
+                            <Label text="BALANCE GENERAL" styleClass="titulo-seccion"/>
+                            <HBox alignment="CENTER_RIGHT" spacing="10">
+                                <Label text="Gran Total:" style="-fx-text-fill: #7f8c8d;"/>
+                                <Label fx:id="lblGranTotal" text="\$0.00" style="-fx-font-weight: bold;"/>
+                            </HBox>
+                            <HBox alignment="CENTER_RIGHT" spacing="10">
+                                <Label text="Pagado:" style="-fx-text-fill: #27ae60;"/>
+                                <Label fx:id="lblPagado" text="\$0.00" style="-fx-font-weight: bold; -fx-text-fill: #27ae60;"/>
+                            </HBox>
+                            <Separator/>
+                            <Label fx:id="lblNotaCancelado" wrapText="true" visible="false" managed="false"
+                                   style="-fx-text-fill: #7f8c8d; -fx-font-size: 12px;"/>
+                            <HBox alignment="CENTER_RIGHT" spacing="10">
+                                <Label text="SALDO PENDIENTE:" style="-fx-font-weight: bold;"/>
+                                <Label fx:id="lblSaldoPendiente" text="\$0.00" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #e74c3c;"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </HBox>
             </VBox>
         </HBox>
-
-        <HBox spacing="15" VBox.vgrow="ALWAYS">
-            <!-- Columna de Cargos -->
-            <VBox spacing="10" HBox.hgrow="ALWAYS" prefWidth="300">
-                <VBox styleClass="tarjeta-blanca" spacing="5">
-                    <Label text="PRESUPUESTO ORIGINAL" styleClass="titulo-seccion"/>
-                    <ListView fx:id="listaPresupuesto" prefHeight="130"/>
-                </VBox>
-                <VBox styleClass="tarjeta-blanca" spacing="5">
-                    <HBox alignment="CENTER_LEFT">
-                        <Label text="CARGOS EXTRAS" styleClass="titulo-seccion"/>
-                        <Region HBox.hgrow="ALWAYS"/>
-                        <Button text="+ Cargo" styleClass="boton-azul-claro" onAction="#abrirModalCargoExtra" style="-fx-font-size: 10px; -fx-padding: 3 8 3 8;"/>
-                    </HBox>
-                    <ListView fx:id="listaCargos" prefHeight="130"/>
-                </VBox>
-            </VBox>
-            
-            <!-- Columna de Pagos y Totales -->
-            <VBox spacing="10" prefWidth="300" HBox.hgrow="ALWAYS">
-                <VBox styleClass="tarjeta-blanca" spacing="5">
-                    <Label text="PAGOS REALIZADOS" styleClass="titulo-seccion"/>
-                    <ListView fx:id="listaPagos" prefHeight="170"/>
-                </VBox>
-
-                <!-- Totales Consolidados -->
-                <VBox styleClass="tarjeta-blanca" spacing="10">
-                    <Label text="BALANCE GENERAL" styleClass="titulo-seccion"/>
-                    <HBox alignment="CENTER_RIGHT" spacing="10">
-                        <Label text="Gran Total:" style="-fx-text-fill: #7f8c8d;"/>
-                        <Label fx:id="lblGranTotal" text="\$0.00" style="-fx-font-weight: bold;"/>
-                    </HBox>
-                    <HBox alignment="CENTER_RIGHT" spacing="10">
-                        <Label text="Pagado:" style="-fx-text-fill: #27ae60;"/>
-                        <Label fx:id="lblPagado" text="\$0.00" style="-fx-font-weight: bold; -fx-text-fill: #27ae60;"/>
-                    </HBox>
-                    <Separator/>
-                    <HBox alignment="CENTER_RIGHT" spacing="10">
-                        <Label text="SALDO PENDIENTE:" style="-fx-font-weight: bold;"/>
-                        <Label fx:id="lblSaldoPendiente" text="\$0.00" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #e74c3c;"/>
-                    </HBox>
-                </VBox>
-            </VBox>
-        </HBox>
-    </VBox>
-</HBox>
+    </StackPane>
+</VBox>

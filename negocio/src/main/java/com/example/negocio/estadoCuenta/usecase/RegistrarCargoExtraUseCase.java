@@ -40,6 +40,9 @@ public class RegistrarCargoExtraUseCase {
 
         Evento evento = eventoRepository.findById(dto.getEventoId())
                 .orElseThrow(() -> new CotizacionException("No se encontró el evento con ID: " + dto.getEventoId()));
+        if (ConsultarEstadoCuentaUseCase.esCancelado(evento.getEstado())) {
+            throw new CotizacionException("El evento está cancelado: ya no se le cobran cargos extra.");
+        }
 
         CargoExtra cargo = new CargoExtra();
         cargo.setEvento(evento);
