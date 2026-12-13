@@ -44,7 +44,7 @@ public class LogisticaController {
         cargarEventos();
     }
 
-    /** Abre el reporte semanal: lo que se ocupa cada día de la semana, evento por evento. */
+    /** Abre el pedido de la semana: lo que hay que pedir por grupo, día por día. */
     @FXML
     private void abrirReporteSemanal() {
         try {
@@ -56,10 +56,10 @@ public class LogisticaController {
             javafx.stage.Stage stage = new javafx.stage.Stage();
             stage.initModality(javafx.stage.Modality.APPLICATION_MODAL);
             stage.initOwner(listaEventos.getScene().getWindow());
-            com.mycompany.presentacion.utils.ModalHelper.mostrarModal(root, "Reporte Semanal de Logística", stage);
+            com.mycompany.presentacion.utils.ModalHelper.mostrarModal(root, "Pedido de la semana", stage);
         } catch (Exception e) {
             e.printStackTrace();
-            com.mycompany.presentacion.config.RegistroErrores.avisar("No se pudo abrir el reporte semanal", e);
+            com.mycompany.presentacion.config.RegistroErrores.avisar("No se pudo abrir el pedido de la semana", e);
         }
     }
 

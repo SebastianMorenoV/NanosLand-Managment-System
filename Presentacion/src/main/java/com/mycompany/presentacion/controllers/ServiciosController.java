@@ -36,6 +36,7 @@ public class ServiciosController {
     @FXML private TableColumn<ServicioDTO, Long> colId;
     @FXML private TableColumn<ServicioDTO, String> colNombre;
     @FXML private TableColumn<ServicioDTO, String> colCategoria;
+    @FXML private TableColumn<ServicioDTO, String> colGrupoPedido;
     @FXML private TableColumn<ServicioDTO, String> colDescripcion;
     @FXML private TableColumn<ServicioDTO, Double> colPrecio;
     @FXML private Pagination paginacion;
@@ -64,6 +65,8 @@ public class ServiciosController {
         colPrecio.setCellValueFactory(new PropertyValueFactory<>("precio"));
         colCategoria.setCellValueFactory(cd -> new javafx.beans.property.SimpleStringProperty(
             cd.getValue().getCategoria() != null ? cd.getValue().getCategoria().getEtiqueta() : ""));
+        colGrupoPedido.setCellValueFactory(cd -> new javafx.beans.property.SimpleStringProperty(
+            cd.getValue().getGrupoPedido() != null ? cd.getValue().getGrupoPedido().getEtiqueta() : ""));
 
         // Formatear columna de precio como moneda; las comidas no tienen precio propio
         // (lo pone la tabla de precios de cada paquete).
@@ -110,6 +113,8 @@ public class ServiciosController {
                 } else if (servicio.getDescripcion() != null && servicio.getDescripcion().toLowerCase().contains(filtro)) {
                     return true;
                 } else if (servicio.getCategoria() != null && servicio.getCategoria().getEtiqueta().toLowerCase().contains(filtro)) {
+                    return true;
+                } else if (servicio.getGrupoPedido() != null && servicio.getGrupoPedido().getEtiqueta().toLowerCase().contains(filtro)) {
                     return true;
                 }
 

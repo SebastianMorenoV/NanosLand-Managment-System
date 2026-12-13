@@ -20,6 +20,7 @@ public class ServicioMapper {
         dto.setDescripcion(servicio.getDescripcion());
         dto.setPrecio(servicio.getPrecio());
         dto.setCategoria(servicio.getCategoria() != null ? servicio.getCategoria() : CategoriaServicio.EXTRA);
+        dto.setGrupoPedido(servicio.grupoDelPedido());
         return dto;
     }
 
@@ -31,6 +32,7 @@ public class ServicioMapper {
         servicio.setDescripcion(dto.getDescripcion());
         servicio.setPrecio(dto.getPrecio());
         servicio.setCategoria(dto.getCategoria() != null ? dto.getCategoria() : CategoriaServicio.EXTRA);
+        servicio.setGrupoPedido(dto.getGrupoPedido());
         return servicio;
     }
 }

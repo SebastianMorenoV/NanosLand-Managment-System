@@ -5,6 +5,7 @@
 package com.mycompany.persistencia.dominio;
 
 import com.mycompany.persistencia.enums.CategoriaServicio;
+import com.mycompany.persistencia.enums.GrupoPedido;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -44,5 +45,18 @@ public class Servicio {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "varchar(20) default 'EXTRA'")
     private CategoriaServicio categoria = CategoriaServicio.EXTRA;
+
+    /**
+     * Parte del «Pedido de la semana» en la que va (comida, bollitos, payasitas...). Null en los
+     * servicios de antes de este campo: al arrancar se les asigna el que se propone por su nombre.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "grupo_pedido", length = 20)
+    private GrupoPedido grupoPedido;
+
+    /** Su grupo del pedido; si aún no tiene, el que se propone por su nombre. */
+    public GrupoPedido grupoDelPedido() {
+        return GrupoPedido.de(grupoPedido, nombre, categoria);
+    }
 
 }

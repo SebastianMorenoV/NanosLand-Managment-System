@@ -166,6 +166,17 @@
                            text="¿El cliente quiere más de un servicio del paquete (p. ej. la payasita por 3 horas en lugar de 2)? Cámbielo aquí y cobre solo la diferencia."/>
                     <VBox fx:id="listaMejoras" spacing="4"/>
                 </VBox>
+
+                <!-- Hora de llegada y especificaciones de lo que incluye el paquete (como las de los extras) -->
+                <VBox fx:id="boxHorasPaquete" spacing="6" visible="false" managed="false">
+                    <HBox alignment="CENTER_LEFT" spacing="10">
+                        <Label text="HORAS DEL PAQUETE" styleClass="label-pequeno"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="btnHorasPaquete" text="Capturar horas" minWidth="-Infinity"
+                                styleClass="boton-azul-claro" onAction="#abrirDialogoHorasPaquete"/>
+                    </HBox>
+                    <VBox fx:id="listaHorasPaquete" spacing="3"/>
+                </VBox>
             </VBox>
 
             <!-- SERVICIOS EXTRAS -->

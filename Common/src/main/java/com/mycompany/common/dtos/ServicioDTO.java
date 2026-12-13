@@ -6,6 +6,7 @@ package com.mycompany.common.dtos;
 
 
 import com.mycompany.persistencia.enums.CategoriaServicio;
+import com.mycompany.persistencia.enums.GrupoPedido;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -17,5 +18,7 @@ public class ServicioDTO {
     private String descripcion;
     private double precio;
     private CategoriaServicio categoria = CategoriaServicio.EXTRA;
+    /** Parte del «Pedido de la semana» en la que va. */
+    private GrupoPedido grupoPedido;
 
 }

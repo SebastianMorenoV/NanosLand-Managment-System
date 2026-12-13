@@ -17,8 +17,16 @@ import java.util.List;
  */
 public final class PaqueteCotizado {
 
-    /** Un servicio incluido en el paquete, con su cantidad. */
-    public record Incluido(Servicio servicio, String nombre, int cantidad) {
+    /**
+     * Un servicio incluido en el paquete, con su cantidad.
+     *
+     * @param servicioDelPaquete el servicio que incluye el paquete: el mismo, salvo en una mejora, donde
+     *                           es el que reemplaza (su hora y especificaciones van por él)
+     */
+    public record Incluido(Servicio servicio, String nombre, int cantidad, Long servicioDelPaquete) {
+        public Incluido(Servicio servicio, String nombre, int cantidad) {
+            this(servicio, nombre, cantidad, servicio == null ? null : servicio.getId());
+        }
     }
 
     private PaqueteCotizado() {
@@ -84,7 +92,8 @@ public final class PaqueteCotizado {
                     && incluido.servicio().getId().equals(m.getServicioOriginal().getId()))
                 .findFirst().orElse(null);
             aEntregar.add(mejora == null ? incluido
-                : new Incluido(mejora.getServicioMejora(), mejora.getNombreMejora(), incluido.cantidad()));
+                : new Incluido(mejora.getServicioMejora(), mejora.getNombreMejora(), incluido.cantidad(),
+                    incluido.servicioDelPaquete()));
         }
         return aEntregar;
     }

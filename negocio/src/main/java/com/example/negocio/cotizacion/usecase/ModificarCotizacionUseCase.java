@@ -220,6 +220,8 @@ public class ModificarCotizacionUseCase {
         } else {
             existente.setMejoras(mejoras);
         }
+        // Hora y especificaciones de lo que incluye el paquete; sin ellas en el DTO se conservan.
+        DatosPaqueteCotizacion.guardar(existente, dto.getDatosPaquete());
         DescuentoEspecial.guardarEn(existente, dto.getDescuentoEspecialMotivo(), dto.getDescuentoEspecialTipo(),
             dto.getDescuentoEspecialValor(), desglose.descuentoEspecial());
         

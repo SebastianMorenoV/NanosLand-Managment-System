@@ -27,6 +27,12 @@
     <!-- Alto fijo de dos renglones: el modal se dimensiona una vez al abrir. -->
     <Label fx:id="lblAyudaCategoria" wrapText="true" minHeight="34" prefHeight="34" maxWidth="Infinity" style="-fx-text-fill: #7f8c8d; -fx-font-size: 12px;"/>
 
+    <VBox spacing="5">
+        <Label text="Grupo en el pedido de la semana" styleClass="label-pequeno"/>
+        <ComboBox fx:id="cmbGrupoPedido" maxWidth="Infinity" styleClass="combo-box-base"/>
+        <Label text="Dónde aparece en el pedido de la semana. Se propone solo según el nombre." wrapText="true" style="-fx-text-fill: #7f8c8d; -fx-font-size: 12px;"/>
+    </VBox>
+
     <VBox spacing="5" VBox.vgrow="ALWAYS">
         <Label text="Descripción" styleClass="label-pequeno"/>
         <TextArea fx:id="txtDescripcion" promptText="Detalles del servicio..." prefRowCount="4" wrapText="true" styleClass="text-area-notas" VBox.vgrow="ALWAYS"/>

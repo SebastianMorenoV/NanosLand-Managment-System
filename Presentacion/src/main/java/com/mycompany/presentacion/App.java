@@ -231,6 +231,9 @@ public class App extends Application {
         // Logística de antes: lo del paquete y los extras de un mismo servicio iban en un solo registro.
         correccionAlArrancar(() -> contexto.getBean(
                 com.example.negocio.logistica.usecase.SepararLogisticaExtrasUseCase.class).separar());
+        // Servicios de antes del grupo del pedido: el que se propone por su nombre.
+        correccionAlArrancar(() -> contexto.getBean(
+                com.example.negocio.catalogo.usecase.CompletarGrupoPedidoUseCase.class).completar());
     }
 
     private static void correccionAlArrancar(Runnable correccion) {

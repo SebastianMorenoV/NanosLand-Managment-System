@@ -8,7 +8,7 @@
     <padding><Insets top="22" right="26" bottom="18" left="26"/></padding>
 
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <Label text="Logística de la semana" style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
+        <Label text="Pedido de la semana" style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="btnExportar" text="Guardar PDF" minWidth="-Infinity" styleClass="boton-verde" onAction="#exportarPDF"/>
         <Button text="Cerrar" minWidth="-Infinity" styleClass="boton-texto-gris" onAction="#cerrar"/>
@@ -27,7 +27,7 @@
     </HBox>
 
     <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="scroll-pane" hbarPolicy="NEVER">
-        <VBox fx:id="contenido" spacing="10">
+        <VBox fx:id="contenido" spacing="14">
             <padding><Insets top="2" right="12" bottom="8" left="2"/></padding>
         </VBox>
     </ScrollPane>

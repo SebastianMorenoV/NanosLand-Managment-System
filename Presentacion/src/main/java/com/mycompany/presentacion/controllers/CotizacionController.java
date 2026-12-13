@@ -22,6 +22,7 @@ import com.example.negocio.precio.PrecioPaquete;
 import com.example.negocio.precio.SolicitudPrecioPaquete;
 import com.mycompany.common.dtos.ClienteDTO;
 import com.mycompany.common.dtos.CotizacionDTO;
+import com.mycompany.common.dtos.DatosServicioPaqueteDTO;
 import com.mycompany.common.dtos.DetalleCotizacionDTO;
 import com.mycompany.common.dtos.MejoraServicioDTO;
 import com.mycompany.common.dtos.PaqueteDTO;
@@ -136,6 +137,9 @@ public class CotizacionController {
     @FXML private Button btnMejorarServicio;
     @FXML private Label lblSinMejoras;
     @FXML private VBox listaMejoras;
+    @FXML private VBox boxHorasPaquete;
+    @FXML private Button btnHorasPaquete;
+    @FXML private VBox listaHorasPaquete;
     @FXML
     private Label lblTotalEstimado;
     @FXML
@@ -182,6 +186,13 @@ public class CotizacionController {
 
     /** Servicios incluidos del paquete que se cambian por otros, con la diferencia que se cobra. */
     private final List<MejoraServicioDTO> mejorasSeleccionadas = new ArrayList<>();
+
+    /**
+     * Hora de llegada y especificaciones de lo que incluye el paquete (y de la comida), por el
+     * servicio que incluye el paquete. Se conservan aunque se cambie de paquete: el servidor guarda
+     * solo las de servicios que incluya el paquete elegido.
+     */
+    private final java.util.Map<Long, DatosServicioPaqueteDTO> datosPaquete = new java.util.LinkedHashMap<>();
 
     /** Descuento especial (puntual) de la cotización; todo nulo si no lleva. */
     private String descuentoEspecialMotivo;
@@ -288,6 +299,7 @@ public class CotizacionController {
         aplicandoPaquete = false;
         // El controlador se reutiliza entre aperturas de la pantalla: se limpia lo de la anterior.
         mejorasSeleccionadas.clear();
+        datosPaquete.clear();
         descuentoEspecialMotivo = null;
         descuentoEspecialTipo = null;
         descuentoEspecialValor = null;
@@ -388,6 +400,8 @@ public class CotizacionController {
             datePickerFecha.valueProperty().addListener((obs, old, val) -> actualizarPrecioPaquete());
         }
         comboTurnos.valueProperty().addListener((obs, old, val) -> validarFormularioCompleto());
+        // La comida también lleva su hora de llegada.
+        if (comboComida != null) comboComida.valueProperty().addListener((obs, old, val) -> refrescarHorasPaquete());
         comboHoraInicio.valueProperty().addListener((obs, old, val) -> validarFormularioCompleto());
         comboHoraFin.valueProperty().addListener((obs, old, val) -> validarFormularioCompleto());
         if (txtNombreFestejado != null) txtNombreFestejado.textProperty().addListener((obs, old, val) -> validarFormularioCompleto());
@@ -739,6 +753,12 @@ public class CotizacionController {
         if (cotizacion.getMejoras() != null) {
             mejorasSeleccionadas.addAll(cotizacion.getMejoras());
         }
+        datosPaquete.clear();
+        if (cotizacion.getDatosPaquete() != null) {
+            for (DatosServicioPaqueteDTO d : cotizacion.getDatosPaquete()) {
+                if (d != null && d.getServicioId() != null) datosPaquete.put(d.getServicioId(), d);
+            }
+        }
         descuentoEspecialMotivo = cotizacion.getDescuentoEspecialMotivo();
         descuentoEspecialTipo = cotizacion.getDescuentoEspecialTipo();
         descuentoEspecialValor = cotizacion.getDescuentoEspecialValor();
@@ -1005,6 +1025,8 @@ public class CotizacionController {
         dto.setDetalles(ExtrasCotizacion.juntarIguales(extrasSeleccionados));
         // Mejoras al paquete y descuento especial: el servidor los revisa y calcula el total.
         dto.setMejoras(new ArrayList<>(mejorasSeleccionadas));
+        // Hora y especificaciones de lo que incluye el paquete (el servidor ignora las de otros servicios).
+        dto.setDatosPaquete(new ArrayList<>(datosPaquete.values()));
         dto.setDescuentoEspecialMotivo(descuentoEspecialMotivo);
         dto.setDescuentoEspecialTipo(descuentoEspecialTipo);
         dto.setDescuentoEspecialValor(descuentoEspecialValor);
@@ -1396,6 +1418,163 @@ public class CotizacionController {
             filas.add(fila);
         }
         listaMejoras.getChildren().setAll(filas);
+        refrescarHorasPaquete();
+    }
+
+    // ─── HORAS DEL PAQUETE ───────────────────────────────────────────────────
+
+    /**
+     * Un servicio que entrega el paquete: {@code servicioId} es el que incluye el paquete (sus datos
+     * van por él) y {@code nombre} el que se entrega (la mejora, si la hay).
+     */
+    private record ServicioDelPaquete(Long servicioId, String nombre) {
+    }
+
+    /** Lo que entrega el paquete con la selección actual: sus servicios (con las mejoras) y la comida. */
+    private List<ServicioDelPaquete> serviciosDelPaqueteParaHoras() {
+        List<ServicioDelPaquete> servicios = new ArrayList<>();
+        for (PaqueteServicioDTO incluido : serviciosIncluidosDeLaSeleccion()) {
+            Long id = incluido.getServicio().getId();
+            String nombre = mejorasSeleccionadas.stream()
+                .filter(m -> java.util.Objects.equals(m.getServicioOriginalId(), id))
+                .map(MejoraServicioDTO::getNombreMejora)
+                .findFirst().orElse(incluido.getServicio().getNombre());
+            if (incluido.getCantidad() > 1) nombre = nombre + " (" + incluido.getCantidad() + ")";
+            servicios.add(new ServicioDelPaquete(id, nombre));
+        }
+        PaqueteDTO paquete = comboPaquetes == null ? null : comboPaquetes.getValue();
+        if (paquete != null && paquete.isTablaPrecios() && comboComida != null && comboComida.getValue() != null) {
+            OpcionComida comida = comboComida.getValue();
+            Integer personas = comboPersonas != null ? comboPersonas.getValue() : null;
+            servicios.add(new ServicioDelPaquete(comida.id(),
+                "Comida: " + comida.nombre() + (personas != null ? " (" + personas + ")" : "")));
+        }
+        return servicios;
+    }
+
+    /** Muestra la hora y lo pedido de cada servicio del paquete (lo que pasa a la logística y al contrato). */
+    private void refrescarHorasPaquete() {
+        if (boxHorasPaquete == null) return;
+        List<ServicioDelPaquete> servicios = serviciosDelPaqueteParaHoras();
+        boolean mostrar = !servicios.isEmpty();
+        boxHorasPaquete.setVisible(mostrar);
+        boxHorasPaquete.setManaged(mostrar);
+        btnHorasPaquete.setText(soloLectura ? "Ver horas" : "Capturar horas");
+
+        List<javafx.scene.Node> filas = new ArrayList<>();
+        for (ServicioDelPaquete servicio : servicios) {
+            DatosServicioPaqueteDTO datos = datosPaquete.get(servicio.servicioId());
+            java.time.LocalTime hora = datos != null ? datos.getHoraLlegada() : null;
+            Label lblHora = new Label(hora != null ? ComboHoras.texto(hora) : "Sin hora");
+            lblHora.setMinWidth(70);
+            lblHora.getStyleClass().add(hora != null ? "hora-paquete" : "hora-paquete-vacia");
+            Label lblNombre = new Label(servicio.nombre());
+            lblNombre.setStyle("-fx-text-fill: #2c3e50;");
+            lblNombre.setMinWidth(Region.USE_PREF_SIZE);
+            HBox fila = new HBox(8, lblHora, lblNombre);
+            String especificaciones = datos != null ? datos.getEspecificaciones() : null;
+            if (especificaciones != null && !especificaciones.isBlank()) {
+                Label lblEspec = new Label("· " + especificaciones.trim());
+                lblEspec.setStyle("-fx-text-fill: #7f8c8d; -fx-font-size: 11px;");
+                lblEspec.setTextOverrun(OverrunStyle.ELLIPSIS);
+                lblEspec.setMinWidth(0);
+                HBox.setHgrow(lblEspec, Priority.ALWAYS);
+                fila.getChildren().add(lblEspec);
+                Tooltip.install(fila, new Tooltip(especificaciones.trim()));
+            }
+            fila.setAlignment(Pos.CENTER_LEFT);
+            filas.add(fila);
+        }
+        listaHorasPaquete.getChildren().setAll(filas);
+    }
+
+    /** Captura la hora de llegada y las especificaciones de cada servicio del paquete. */
+    @FXML
+    private void abrirDialogoHorasPaquete() {
+        List<ServicioDelPaquete> servicios = serviciosDelPaqueteParaHoras();
+        if (servicios.isEmpty()) return;
+
+        Dialog<Boolean> dialog = new Dialog<>();
+        dialog.setTitle("Horas del paquete");
+        ButtonType guardarButtonType = new ButtonType(soloLectura ? "Cerrar" : "Aplicar", ButtonBar.ButtonData.OK_DONE);
+        if (soloLectura) {
+            dialog.getDialogPane().getButtonTypes().add(guardarButtonType);
+        } else {
+            dialog.getDialogPane().getButtonTypes().addAll(guardarButtonType, ButtonType.CANCEL);
+        }
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(8);
+        ColumnConstraints colNombre = new ColumnConstraints();
+        colNombre.setPrefWidth(230);
+        ColumnConstraints colHora = new ColumnConstraints();
+        colHora.setPrefWidth(150);
+        ColumnConstraints colEspec = new ColumnConstraints();
+        colEspec.setHgrow(Priority.ALWAYS);
+        colEspec.setPrefWidth(300);
+        grid.getColumnConstraints().addAll(colNombre, colHora, colEspec);
+        grid.add(etiqueta("SERVICIO", "label-pequeno"), 0, 0);
+        grid.add(etiqueta("HORA DE LLEGADA", "label-pequeno"), 1, 0);
+        grid.add(etiqueta("ESPECIFICACIONES (SABORES, COLORES...)", "label-pequeno"), 2, 0);
+
+        java.util.Map<Long, ComboBox<java.time.LocalTime>> horas = new java.util.LinkedHashMap<>();
+        java.util.Map<Long, TextField> especificaciones = new java.util.LinkedHashMap<>();
+        int fila = 1;
+        for (ServicioDelPaquete servicio : servicios) {
+            DatosServicioPaqueteDTO datos = datosPaquete.get(servicio.servicioId());
+            Label lblNombre = new Label(servicio.nombre());
+            lblNombre.setWrapText(true);
+            lblNombre.setStyle("-fx-text-fill: #2c3e50; -fx-font-weight: bold;");
+
+            ComboBox<java.time.LocalTime> comboHora = new ComboBox<>();
+            ComboHoras.configurarLlegada(comboHora);
+            comboHora.setMaxWidth(Double.MAX_VALUE);
+            comboHora.setValue(datos != null ? datos.getHoraLlegada() : null);
+            comboHora.setDisable(soloLectura);
+
+            TextField txtEspec = ModalHelper.campoTexto("Opcional");
+            txtEspec.setText(datos != null && datos.getEspecificaciones() != null ? datos.getEspecificaciones() : "");
+            txtEspec.setEditable(!soloLectura);
+            txtEspec.setTextFormatter(new TextFormatter<String>(cambio ->
+                cambio.getControlNewText().length() <= 500 ? cambio : null));
+
+            grid.add(lblNombre, 0, fila);
+            grid.add(comboHora, 1, fila);
+            grid.add(txtEspec, 2, fila);
+            horas.put(servicio.servicioId(), comboHora);
+            especificaciones.put(servicio.servicioId(), txtEspec);
+            fila++;
+        }
+
+        Label lblAyuda = etiqueta("La hora y lo que se pide pasan a la logística del evento y al pedido de la semana. "
+            + "Para quitar una hora, elija «Sin hora» al inicio de la lista.", "texto-ayuda");
+        lblAyuda.setWrapText(true);
+        lblAyuda.setMinHeight(Region.USE_PREF_SIZE);
+
+        VBox contenido = new VBox(12,
+            ModalHelper.encabezado("Horas del paquete",
+                "A qué hora llega cada servicio del paquete y lo que pidió el cliente."),
+            grid, lblAyuda);
+        contenido.setPrefWidth(720);
+        dialog.getDialogPane().setContent(contenido);
+        ModalHelper.aplicarEstilo(dialog, btnHorasPaquete.getScene().getWindow());
+
+        dialog.setResultConverter(boton -> boton == guardarButtonType && !soloLectura);
+        dialog.showAndWait().ifPresent(aplicar -> {
+            if (!aplicar) return;
+            for (ServicioDelPaquete servicio : servicios) {
+                java.time.LocalTime hora = horas.get(servicio.servicioId()).getValue();
+                String texto = especificaciones.get(servicio.servicioId()).getText();
+                texto = texto == null || texto.isBlank() ? null : texto.trim();
+                if (hora == null && texto == null) {
+                    datosPaquete.remove(servicio.servicioId());
+                } else {
+                    datosPaquete.put(servicio.servicioId(), new DatosServicioPaqueteDTO(servicio.servicioId(), hora, texto));
+                }
+            }
+            refrescarHorasPaquete();
+        });
     }
 
     @FXML
@@ -1720,6 +1899,7 @@ public class CotizacionController {
                     if (empty || item == null) {
                         setGraphic(null);
                         setText(null);
+                        setOnMouseClicked(null);
                     } else {
                         HBox hbox = new HBox(10);
                         hbox.setAlignment(Pos.CENTER_LEFT);
@@ -1735,6 +1915,17 @@ public class CotizacionController {
                             extrasSeleccionados.removeIf(s -> s == item);
                             actualizarTotalEstimado();
                         });
+                        btnDelete.setTooltip(new Tooltip("Quitar este extra"));
+
+                        // Botón de lápiz: cambiar la hora y lo que se pidió sin quitar el extra
+                        Button btnEditar = new Button();
+                        javafx.scene.shape.SVGPath lapiz = new javafx.scene.shape.SVGPath();
+                        lapiz.setContent("M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z");
+                        lapiz.setFill(javafx.scene.paint.Color.web("#1a82b8"));
+                        btnEditar.setGraphic(lapiz);
+                        btnEditar.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
+                        btnEditar.setTooltip(new Tooltip("Cambiar hora y especificaciones"));
+                        btnEditar.setOnAction(e -> editarDatosExtra(item));
 
                         // Texto del servicio
                         int cantidad = Math.max(1, item.getCantidad());
@@ -1755,20 +1946,113 @@ public class CotizacionController {
                                 item.getEspecificacionesCliente(), item.getDesgloseOpciones())
                             .filter(t -> t != null && !t.isBlank())
                             .collect(java.util.stream.Collectors.joining(" · "));
-                        VBox textos = new VBox(1, lblText);
+                        // La hora de llegada, como en las horas del paquete: si falta, se ve en rojo.
+                        Label lblHora = new Label(item.getHoraSugerida() != null
+                            ? ComboHoras.texto(item.getHoraSugerida()) : "Sin hora");
+                        lblHora.getStyleClass().add(item.getHoraSugerida() != null ? "hora-paquete" : "hora-paquete-vacia");
+                        HBox lineaDetalle = new HBox(6, lblHora);
+                        lineaDetalle.setAlignment(Pos.CENTER_LEFT);
                         if (!detalle.isEmpty()) {
-                            Label lblDetalle = new Label(detalle);
+                            Label lblDetalle = new Label("· " + detalle);
                             lblDetalle.setStyle("-fx-text-fill: #7f8c8d; -fx-font-size: 11px;");
-                            textos.getChildren().add(lblDetalle);
+                            lineaDetalle.getChildren().add(lblDetalle);
                         }
+                        VBox textos = new VBox(1, lblText, lineaDetalle);
+                        HBox.setHgrow(textos, Priority.ALWAYS);
 
-                        hbox.getChildren().addAll(btnDelete, textos);
+                        hbox.getChildren().addAll(btnDelete, textos, btnEditar);
                         setGraphic(hbox);
                         setText(null);
+                        // Doble clic en el renglón: también se edita.
+                        setOnMouseClicked(e -> {
+                            if (e.getClickCount() == 2 && !soloLectura) editarDatosExtra(item);
+                        });
                     }
                 }
             });
         }
+    }
+
+    /**
+     * Cambia la hora y lo que se pidió de un extra ya agregado, sin quitarlo ni cambiar su precio
+     * o cantidad. Al guardar la cotización pasa a la logística (solo lo que cambió).
+     */
+    private void editarDatosExtra(DetalleCotizacionDTO extra) {
+        if (soloLectura || extra == null) return;
+        int indice = -1;
+        for (int i = 0; i < extrasSeleccionados.size(); i++) {
+            if (extrasSeleccionados.get(i) == extra) { indice = i; break; }
+        }
+        if (indice < 0) return;
+
+        Dialog<DetalleCotizacionDTO> dialog = new Dialog<>();
+        dialog.setTitle("Datos del extra");
+        ButtonType aplicarButtonType = new ButtonType("Aplicar", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(aplicarButtonType, ButtonType.CANCEL);
+
+        ComboBox<LocalTime> comboHora = new ComboBox<>();
+        ComboHoras.configurarLlegada(comboHora);
+        comboHora.setMaxWidth(Double.MAX_VALUE);
+        comboHora.setValue(extra.getHoraSugerida());
+        TextField txtEspecificaciones = campoLimitado("Ej. Colores, temática...", extra.getEspecificacionesCliente(), 500);
+        TextField txtDesglose = campoLimitado("Opcional", extra.getDesgloseOpciones(), 500);
+        TextField txtUbicacion = campoLimitado("Ej. Junto a la pista", extra.getUbicacionMontaje(), 255);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+        grid.setVgap(10);
+        for (int i = 0; i < 2; i++) {
+            ColumnConstraints mitad = new ColumnConstraints();
+            mitad.setPercentWidth(50);
+            mitad.setHgrow(Priority.ALWAYS);
+            grid.getColumnConstraints().add(mitad);
+        }
+        grid.add(ModalHelper.campo("ESPECIFICACIONES / TEMÁTICA", txtEspecificaciones), 0, 0, 2, 1);
+        grid.add(ModalHelper.campo("DESGLOSE O VARIEDADES", txtDesglose), 0, 1);
+        grid.add(ModalHelper.campo("UBICACIÓN EN SALÓN", txtUbicacion), 1, 1);
+        grid.add(ModalHelper.campo("HORA DE ENTREGA / INICIO", comboHora), 0, 2);
+
+        int cantidad = Math.max(1, extra.getCantidad());
+        VBox contenido = new VBox(14,
+            ModalHelper.encabezado(extra.getNombreServicio() + (cantidad > 1 ? " (" + cantidad + ")" : ""),
+                "Cambie la hora o lo que se pidió. El precio y la cantidad se quedan igual."),
+            grid);
+        contenido.setPrefWidth(520);
+        dialog.getDialogPane().setContent(contenido);
+        ModalHelper.aplicarEstilo(dialog, listaServiciosExtras.getScene().getWindow());
+
+        dialog.setResultConverter(boton -> {
+            if (boton != aplicarButtonType) return null;
+            DetalleCotizacionDTO editado = new DetalleCotizacionDTO();
+            editado.setId(extra.getId());
+            editado.setServicioId(extra.getServicioId());
+            editado.setNombreServicio(extra.getNombreServicio());
+            editado.setPrecioUnitario(extra.getPrecioUnitario());
+            editado.setCantidad(extra.getCantidad());
+            editado.setSubtotal(extra.getSubtotal());
+            editado.setHoraSugerida(comboHora.getValue());
+            editado.setEspecificacionesCliente(textoONull(txtEspecificaciones.getText()));
+            editado.setDesgloseOpciones(textoONull(txtDesglose.getText()));
+            editado.setUbicacionMontaje(textoONull(txtUbicacion.getText()));
+            return editado;
+        });
+        int posicion = indice;
+        dialog.showAndWait().ifPresent(editado -> {
+            // Si quedó igual a otro renglón del mismo servicio, se juntan (suman cantidad).
+            List<DetalleCotizacionDTO> todos = new ArrayList<>(extrasSeleccionados);
+            todos.set(posicion, editado);
+            extrasSeleccionados.setAll(ExtrasCotizacion.juntarIguales(todos));
+            actualizarTotalEstimado();
+        });
+    }
+
+    /** Campo de texto con el texto inicial y el límite de caracteres de su columna en la base. */
+    private static TextField campoLimitado(String aviso, String texto, int maximo) {
+        TextField campo = ModalHelper.campoTexto(aviso);
+        campo.setText(texto != null ? texto : "");
+        campo.setTextFormatter(new TextFormatter<String>(cambio ->
+            cambio.getControlNewText().length() <= maximo ? cambio : null));
+        return campo;
     }
 
     // ─── CÁLCULO DE TOTAL ESTIMADO ────────────────────────────────────────────
@@ -1976,13 +2260,9 @@ public class CotizacionController {
         TextField txtUbicacion = ModalHelper.campoTexto("Ej. Junto a la pista");
         TextField txtResponsable = ModalHelper.campoTexto("Opcional");
 
-        ComboBox<String> comboHora = new ComboBox<>();
-        for(int i = 0; i <= 23; i++) {
-            comboHora.getItems().add(String.format("%02d:00", i));
-            comboHora.getItems().add(String.format("%02d:30", i));
-        }
-        comboHora.setPromptText("Seleccione hora");
-        comboHora.setVisibleRowCount(8);
+        ComboBox<LocalTime> comboHora = new ComboBox<>();
+        ComboHoras.configurarLlegada(comboHora);
+        comboHora.setMaxWidth(Double.MAX_VALUE);
 
         // Dos columnas del mismo ancho; las especificaciones ocupan la fila completa
         GridPane gridLogistica = new GridPane();
@@ -2068,9 +2348,7 @@ public class CotizacionController {
             renglon.setEspecificacionesCliente(textoONull(txtEspecificaciones.getText()));
             renglon.setDesgloseOpciones(textoONull(txtDesglose.getText()));
             renglon.setUbicacionMontaje(textoONull(txtUbicacion.getText()));
-            if (comboHora.getValue() != null) {
-                renglon.setHoraSugerida(java.time.LocalTime.parse(comboHora.getValue()));
-            }
+            renglon.setHoraSugerida(comboHora.getValue());
             return renglon;
         });
 

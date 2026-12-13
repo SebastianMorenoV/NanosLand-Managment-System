@@ -59,6 +59,11 @@ public class CotizacionDTO {
     private List<PaqueteServicioDTO> serviciosIncluidos;
     /** Servicios incluidos del paquete que se cambiaron por otros, cobrando la diferencia. */
     private List<MejoraServicioDTO> mejoras;
+    /**
+     * Hora de llegada y especificaciones de lo que incluye el paquete (y de la comida). Al modificar,
+     * nula conserva las que tenía.
+     */
+    private List<DatosServicioPaqueteDTO> datosPaquete;
     /** Descuento especial (puntual): motivo, tipo y valor capturados; todos nulos si no lleva. */
     private String descuentoEspecialMotivo;
     private TipoDescuento descuentoEspecialTipo;
