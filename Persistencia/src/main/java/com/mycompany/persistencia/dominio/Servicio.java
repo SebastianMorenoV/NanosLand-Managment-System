@@ -49,9 +49,11 @@ public class Servicio {
     /**
      * Parte del «Pedido de la semana» en la que va (comida, bollitos, payasitas...). Null en los
      * servicios de antes de este campo: al arrancar se les asigna el que se propone por su nombre.
+     * varchar y no ENUM nativo: ddl-auto=update no modifica columnas ENUM existentes, así que un
+     * grupo nuevo no se podría guardar.
      */
     @Enumerated(EnumType.STRING)
-    @Column(name = "grupo_pedido", length = 20)
+    @Column(name = "grupo_pedido", columnDefinition = "varchar(20)")
     private GrupoPedido grupoPedido;
 
     /** Su grupo del pedido; si aún no tiene, el que se propone por su nombre. */
