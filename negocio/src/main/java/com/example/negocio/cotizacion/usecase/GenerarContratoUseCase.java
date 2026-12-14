@@ -50,8 +50,9 @@ public class GenerarContratoUseCase {
     /**
      * Factores de tamaño a probar, del más grande al más chico: el contrato sale con el más
      * grande con el que cabe en una hoja, así uno corto llena la hoja y uno cargado no se pasa.
+     * Los menores a 1 son solo para los muy cargados (muchos extras con especificaciones).
      */
-    static final float[] ESCALAS = {1.35f, 1.30f, 1.25f, 1.20f, 1.15f, 1.10f, 1.05f, 1.0f};
+    static final float[] ESCALAS = {1.35f, 1.30f, 1.25f, 1.20f, 1.15f, 1.10f, 1.05f, 1.0f, 0.95f, 0.90f};
 
     @Transactional(readOnly = true)
     public byte[] generarContrato(Long cotizacionId) {
@@ -66,12 +67,13 @@ public class GenerarContratoUseCase {
         double anticipo = pagos == null ? 0.0 : pagos.stream().mapToDouble(Pago::getCantidad).sum();
 
         java.awt.image.BufferedImage logo = logoReducido();
-        byte[] pdf = null;
         for (float factor : ESCALAS) {
-            pdf = escribir(cotizacion, anticipo, new Escala(factor), logo);
-            if (paginas(pdf) <= 1) break;
+            byte[] pdf = escribir(cotizacion, anticipo, new Escala(factor), logo);
+            if (paginas(pdf) <= 1) return pdf;
         }
-        return pdf;
+        // Ni con la letra más chica cabe en una hoja: mejor dos hojas con letra normal que una
+        // primera hoja con letra diminuta.
+        return escribir(cotizacion, anticipo, new Escala(1.0f), logo);
     }
 
     /** Medidas del contrato multiplicadas por un factor (1 = lo más compacto). */
@@ -116,7 +118,7 @@ public class GenerarContratoUseCase {
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         // Tamaño oficio (21.6 × 34 cm), el papel en que se imprime; todo debe caber en una hoja.
-        Document document = new Document(OFICIO, 32, 32, 22, 22);
+        Document document = new Document(OFICIO, MARGEN, MARGEN, 22, 22);
 
         try {
             PdfWriter writer = PdfWriter.getInstance(document, baos);
@@ -174,7 +176,7 @@ public class GenerarContratoUseCase {
                     direccion = c + col + ciu + cp;
                 }
             }
-            PdfPTable tableCliente = tablaDosColumnas();
+            PdfPTable tableCliente = tablaDosColumnas(boldFont, e);
             addPar(tableCliente, "NOMBRE:", cliente != null ? cliente.getNombre() : "", boldFont, normalFont, e);
             addPar(tableCliente, "TELÉFONO:", cliente != null && cliente.getTelefono() != null ? cliente.getTelefono() : "", boldFont, normalFont, e);
             addPar(tableCliente, "FESTEJADO (A):", evento != null && festejado(evento) != null ? festejado(evento) : "", boldFont, normalFont, e);
@@ -183,7 +185,7 @@ public class GenerarContratoUseCase {
 
             // DATOS DEL EVENTO
             document.add(titulo("DATOS DEL EVENTO", subtitleFont, e));
-            PdfPTable tableEvento = tablaDosColumnas();
+            PdfPTable tableEvento = tablaDosColumnas(boldFont, e);
             String fechaStr = (evento != null && evento.getFecha() != null) ? evento.getFecha().format(fmt).toUpperCase() : "";
             addPar(tableEvento, "FECHA:", fechaStr, boldFont, normalFont, e);
             String hrInicio = (evento != null && evento.getHoraInicio() != null) ? hora(evento.getHoraInicio()) : "________";
@@ -222,14 +224,14 @@ public class GenerarContratoUseCase {
                 document.add(new Paragraph(e.de(12f), incluye, normalFont));
             }
             if (cotizacion.getComida() != null) {
-                document.add(new Paragraph("Comida: " + cotizacion.getComida().getNombre()
+                document.add(new Paragraph(e.de(12f), "Comida: " + cotizacion.getComida().getNombre()
                     + (cotizacion.getPersonas() != null ? " para " + cotizacion.getPersonas() + " personas" : ""), normalFont));
             }
             if (cotizacion.getMejoras() != null && !cotizacion.getMejoras().isEmpty()) {
                 // Servicios del paquete que se cambiaron por otros, con la diferencia que se cobra.
-                document.add(new Paragraph("Mejoras al paquete:", smallBoldFont));
+                document.add(new Paragraph(e.de(12f), "Mejoras al paquete:", smallBoldFont));
                 for (var mejora : cotizacion.getMejoras()) {
-                    document.add(new Paragraph("- " + MejorasCotizacion.descripcion(mejora)
+                    document.add(new Paragraph(e.de(12f), "- " + MejorasCotizacion.descripcion(mejora)
                         + " (+" + money.format(mejora.getPrecio()) + ")", normalFont));
                 }
             }
@@ -261,6 +263,7 @@ public class GenerarContratoUseCase {
             String notas = notasDelContrato(cotizacion);
             if (notas != null) {
                 Paragraph nota = new Paragraph();
+                nota.setLeading(e.de(12f));
                 nota.setSpacingBefore(e.de(4));
                 nota.add(new Chunk("Nota: ", boldFont));
                 nota.add(new Chunk(notas, normalFont));
@@ -447,12 +450,28 @@ public class GenerarContratoUseCase {
         return titulo;
     }
 
-    /** Tabla de dos pares etiqueta-valor por renglón. */
-    private static PdfPTable tablaDosColumnas() throws com.lowagie.text.DocumentException {
+    /** Margen izquierdo y derecho de la hoja. */
+    static final float MARGEN = 32;
+
+    /**
+     * Tabla de dos pares etiqueta-valor por renglón. Las columnas de las etiquetas miden lo
+     * justo para que la más larga quepa en un renglón ("FESTEJADO (A):" no se parte), y lo
+     * demás queda para los datos.
+     */
+    private static PdfPTable tablaDosColumnas(Font etiqueta, Escala e) throws com.lowagie.text.DocumentException {
+        float aire = 2 * e.de(1.5f) + 4;
+        float izquierda = anchoTexto("FESTEJADO (A):", etiqueta) + aire;
+        float derecha = Math.max(anchoTexto("TELÉFONO:", etiqueta), anchoTexto("DIRECCIÓN:", etiqueta)) + aire;
+        float datos = OFICIO.getWidth() - 2 * MARGEN - izquierda - derecha;
         PdfPTable tabla = new PdfPTable(4);
-        tabla.setWidthPercentage(100);
-        tabla.setWidths(new float[]{1.15f, 2.7f, 0.95f, 2.6f});
+        tabla.setTotalWidth(new float[]{izquierda, datos * 0.5f, derecha, datos * 0.5f});
+        tabla.setLockedWidth(true);
         return tabla;
+    }
+
+    /** Ancho en puntos que ocupa el texto con esa letra. */
+    private static float anchoTexto(String texto, Font fuente) {
+        return fuente.getCalculatedBaseFont(false).getWidthPoint(texto, fuente.getSize());
     }
 
     /** Un par etiqueta-valor (media fila). */
@@ -467,17 +486,19 @@ public class GenerarContratoUseCase {
         table.addCell(c2);
     }
 
-    /** Un par etiqueta-valor que ocupa la fila completa. */
+    /**
+     * Un par etiqueta-valor que ocupa la fila completa, con el dato seguido de la etiqueta: así
+     * una etiqueta larga ("DESCUENTO ESPECIAL:") no se parte en dos renglones.
+     */
     private static void addFila(PdfPTable table, String label, String value, Font labelFont, Font valueFont, Escala e) {
-        PdfPCell c1 = new PdfPCell(new Phrase(label, labelFont));
-        c1.setBorder(com.lowagie.text.Rectangle.NO_BORDER);
-        c1.setPadding(e.de(1.5f));
-        PdfPCell c2 = new PdfPCell(new Phrase(value != null ? value : "", valueFont));
-        c2.setBorder(com.lowagie.text.Rectangle.NO_BORDER);
-        c2.setPadding(e.de(1.5f));
-        c2.setColspan(3);
-        table.addCell(c1);
-        table.addCell(c2);
+        Phrase fila = new Phrase();
+        fila.add(new Chunk(label + " ", labelFont));
+        fila.add(new Chunk(value != null ? value : "", valueFont));
+        PdfPCell celda = new PdfPCell(fila);
+        celda.setBorder(com.lowagie.text.Rectangle.NO_BORDER);
+        celda.setPadding(e.de(1.5f));
+        celda.setColspan(4);
+        table.addCell(celda);
     }
     /** Recurso con el logo del negocio (está en los resources de la aplicación). */
     private static final String RECURSO_LOGO = "/Logo Nanos.png";
