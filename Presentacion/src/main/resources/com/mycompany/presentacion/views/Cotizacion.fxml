@@ -18,6 +18,8 @@
             <Label fx:id="lblTituloCotizacion" text="Nueva Cotización" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
             <Label fx:id="lblSubtituloCotizacion" text="Llene los datos. Los cambios se calculan automáticamente." style="-fx-text-fill: #7f8c8d; -fx-font-size: 12px;"/>
         </VBox>
+        <!-- Bitácora privada del evento: solo al abrir una cotización guardada -->
+        <Button fx:id="btnBitacora" text="Bitácora" minWidth="-Infinity" styleClass="boton-azul-claro" onAction="#abrirBitacora" visible="false" managed="false"/>
     </HBox>
 
     <!-- CUERPO PRINCIPAL -->
@@ -40,6 +42,11 @@
                                         styleClass="combo-box-base"
                                         HBox.hgrow="ALWAYS" />
                     <Button text="+" styleClass="boton-cuadrado-icono" onAction="#abrirModalNuevoCliente"/>
+                </HBox>
+                <!-- Aviso: el cliente tiene anotaciones en la bitácora de otros eventos -->
+                <HBox fx:id="boxAvisoBitacora" styleClass="bitacora-aviso" spacing="8" alignment="CENTER_LEFT" visible="false" managed="false">
+                    <Label fx:id="lblAvisoBitacora" styleClass="bitacora-aviso-texto" wrapText="true" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                    <Button text="Ver" minWidth="-Infinity" styleClass="boton-azul-claro" onAction="#verBitacoraCliente"/>
                 </HBox>
             </VBox>
 

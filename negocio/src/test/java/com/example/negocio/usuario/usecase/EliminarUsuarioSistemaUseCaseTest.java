@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.example.negocio.exception.CotizacionException;
 import com.mycompany.persistencia.dominio.Usuario;
 import com.mycompany.persistencia.enums.RolUsuario;
+import com.mycompany.persistencia.repository.AnotacionBitacoraRepository;
 import com.mycompany.persistencia.repository.CotizacionRepository;
 import com.mycompany.persistencia.repository.UsuarioRepository;
 import com.mycompany.persistencia.repository.VentaRepository;
@@ -31,6 +32,7 @@ class EliminarUsuarioSistemaUseCaseTest {
     @Mock VentaRepository ventaRepository;
     @Mock com.mycompany.persistencia.repository.MovimientoInventarioRepository movimientoInventarioRepository;
     @Mock com.mycompany.persistencia.repository.CorteCajaRepository corteCajaRepository;
+    @Mock AnotacionBitacoraRepository anotacionBitacoraRepository;
 
     EliminarUsuarioSistemaUseCase casoDeUso;
 
@@ -40,7 +42,7 @@ class EliminarUsuarioSistemaUseCaseTest {
     @BeforeEach
     void setUp() {
         casoDeUso = new EliminarUsuarioSistemaUseCase(usuarioRepository, cotizacionRepository, ventaRepository,
-            movimientoInventarioRepository, corteCajaRepository);
+            movimientoInventarioRepository, corteCajaRepository, anotacionBitacoraRepository);
         lenient().when(usuarioRepository.findById(1L)).thenReturn(Optional.of(dueno));
         lenient().when(usuarioRepository.findById(2L)).thenReturn(Optional.of(admin));
     }
@@ -86,13 +88,14 @@ class EliminarUsuarioSistemaUseCaseTest {
         casoDeUso.eliminarDefinitivamente(2L, 1L);
 
         InOrder orden = inOrder(cotizacionRepository, ventaRepository, movimientoInventarioRepository, corteCajaRepository,
-            usuarioRepository);
+            anotacionBitacoraRepository, usuarioRepository);
         orden.verify(cotizacionRepository).quitarUsuario(admin);
         orden.verify(ventaRepository).quitarUsuario(admin);
         orden.verify(ventaRepository).quitarUsuarioCancelacion(admin);
         orden.verify(movimientoInventarioRepository).quitarUsuario(admin);
         orden.verify(corteCajaRepository).quitarUsuarioApertura(admin);
         orden.verify(corteCajaRepository).quitarUsuarioCierre(admin);
+        orden.verify(anotacionBitacoraRepository).quitarAutor(admin);
         orden.verify(usuarioRepository).delete(admin);
     }
 

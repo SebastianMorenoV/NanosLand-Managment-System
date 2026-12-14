@@ -2,6 +2,7 @@ package com.mycompany.presentacion.controllers;
 
 import com.example.negocio.agenda.usecase.VerificarDisponibilidadTurnoUseCase;
 import com.example.negocio.catalogo.usecase.ConsultarCatalogoUseCase;
+import com.example.negocio.bitacora.usecase.BitacoraEventosUseCase;
 import com.example.negocio.cliente.usecase.BuscarClienteUseCase;
 import com.example.negocio.cotizacion.usecase.EliminarCotizacionUseCase;
 import com.example.negocio.cotizacion.usecase.CalcularTotalCotizacionUseCase;
@@ -20,6 +21,7 @@ import com.example.negocio.precio.CalcularPrecioPaqueteUseCase;
 import com.example.negocio.precio.DescuentoEspecial;
 import com.example.negocio.precio.PrecioPaquete;
 import com.example.negocio.precio.SolicitudPrecioPaquete;
+import com.mycompany.common.dtos.AnotacionBitacoraDTO;
 import com.mycompany.common.dtos.ClienteDTO;
 import com.mycompany.common.dtos.CotizacionDTO;
 import com.mycompany.common.dtos.DatosServicioPaqueteDTO;
@@ -37,6 +39,7 @@ import com.mycompany.persistencia.enums.TurnoEvento;
 import com.mycompany.presentacion.context.CotizacionContext;
 import com.mycompany.presentacion.context.FiltroCotizaciones;
 import com.mycompany.presentacion.utils.ComboHoras;
+import com.mycompany.presentacion.utils.DialogoBitacora;
 import com.mycompany.presentacion.utils.DialogoGuardarPdf;
 import com.mycompany.presentacion.utils.Espera;
 import com.mycompany.presentacion.utils.ModalHelper;
@@ -95,10 +98,17 @@ public class CotizacionController {
     private final RegistrarAnticipoUseCase registrarAnticipoUseCase;
     private final CotizacionContext cotizacionContext;
     private final CalcularPrecioPaqueteUseCase calcularPrecioPaqueteUseCase;
+    private final BitacoraEventosUseCase bitacoraEventosUseCase;
 
     // ─── COMPONENTES FXML ─────────────────────────────────────────────────────
     @FXML
     private SearchableComboBox<ClienteDTO> comboClientes;
+    // Bitácora privada: aviso de anotaciones del cliente y botón de la del evento.
+    @FXML private HBox boxAvisoBitacora;
+    @FXML private Label lblAvisoBitacora;
+    @FXML private Button btnBitacora;
+    /** Cotización abierta, para el botón Bitácora; nula si es nueva. */
+    private CotizacionDTO cotizacionBitacora;
     @FXML
     private SearchableComboBox<PaqueteDTO> comboPaquetes;
     @FXML
@@ -396,7 +406,11 @@ public class CotizacionController {
             });
         }
 
-        comboClientes.valueProperty().addListener((obs, old, val) -> validarFormularioCompleto());
+        cotizacionBitacora = null;
+        comboClientes.valueProperty().addListener((obs, old, val) -> {
+            validarFormularioCompleto();
+            actualizarAvisoBitacora();
+        });
         comboPaquetes.valueProperty().addListener((obs, old, val) -> validarFormularioCompleto());
         // La fecha se manda al cálculo del precio (para los descuentos que vengan después).
         if (datePickerFecha != null) {
@@ -812,6 +826,73 @@ public class CotizacionController {
         lblTituloCotizacion.setText("Cotización " + (cotizacion.getFolio() != null ? cotizacion.getFolio() : ""));
         btnVolver.setText("← Volver sin guardar");
         actualizarAccionesPorEstado(cotizacion);
+        cotizacionBitacora = cotizacion;
+        mostrarBotonBitacora();
+    }
+
+    // ─── BITÁCORA PRIVADA ────────────────────────────────────────────────────
+
+    /** Avisa si el cliente elegido tiene anotaciones en la bitácora de sus otros eventos. */
+    private void actualizarAvisoBitacora() {
+        if (boxAvisoBitacora == null) return;
+        ClienteDTO cliente = comboClientes.getValue();
+        long n = 0;
+        if (cliente != null) {
+            try {
+                n = bitacoraEventosUseCase.contarDelCliente(cliente.getId(), cotizacionAbiertaId());
+            } catch (Exception ignorado) {
+                // Sin el conteo no se muestra el aviso; la cotización sigue normal.
+            }
+        }
+        boolean hay = n > 0;
+        if (hay) {
+            lblAvisoBitacora.setText("📝 Este cliente tiene " + n
+                    + (n == 1 ? " anotación" : " anotaciones") + " en la bitácora de otros eventos");
+        }
+        boxAvisoBitacora.setVisible(hay);
+        boxAvisoBitacora.setManaged(hay);
+    }
+
+    @FXML
+    private void verBitacoraCliente() {
+        ClienteDTO cliente = comboClientes.getValue();
+        if (cliente == null) return;
+        try {
+            DialogoBitacora.abrirDelCliente(comboClientes.getScene().getWindow(), cliente.getNombre(),
+                    bitacoraEventosUseCase.delCliente(cliente.getId(), cotizacionAbiertaId()));
+        } catch (Exception ex) {
+            mostrarError("No se pudo abrir la bitácora del cliente: " + ex.getMessage());
+        }
+    }
+
+    private void mostrarBotonBitacora() {
+        if (btnBitacora == null) return;
+        boolean hay = cotizacionBitacora != null && cotizacionBitacora.getId() != null;
+        btnBitacora.setVisible(hay);
+        btnBitacora.setManaged(hay);
+        if (!hay) return;
+        long n = 0;
+        try {
+            n = bitacoraEventosUseCase.contar(cotizacionBitacora.getId());
+        } catch (Exception ignorado) {
+            // El botón solo dice "Bitácora".
+        }
+        btnBitacora.setText(n > 0 ? "📝 Bitácora (" + n + ")" : "📝 Bitácora");
+    }
+
+    /** Anotaciones privadas de este evento: no salen en el contrato ni en ningún documento. */
+    @FXML
+    private void abrirBitacora() {
+        if (cotizacionBitacora == null) return;
+        CotizacionDTO c = cotizacionBitacora;
+        DialogoBitacora.abrirDeEvento(btnBitacora.getScene().getWindow(), c.getId(),
+                AnotacionBitacoraDTO.describirEvento(c.getNombreFestejado(), c.getNombreCliente(), c.getFecha())
+                + " · " + (c.getNombreCliente() != null ? c.getNombreCliente() : ""));
+        mostrarBotonBitacora();
+    }
+
+    private Long cotizacionAbiertaId() {
+        return isModoEdicion() ? getCotizacionEnEdicionId() : null;
     }
 
     /** Muestra solo lo que se puede hacer con la cotización en su estado actual. */

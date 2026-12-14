@@ -51,6 +51,8 @@ public class MainShellController {
     @FXML
     private ToggleButton btnEventos;
     @FXML
+    private ToggleButton btnBitacora;
+    @FXML
     private ToggleButton btnClientes;
     @FXML
     private ToggleButton btnPaquetes;
@@ -157,6 +159,7 @@ public class MainShellController {
                         ? btnCotizaciones : btnCotizacion;
                 break;
             case "Eventos.fxml": opcion = btnEventos; break;
+            case "Bitacora.fxml": opcion = btnBitacora; break;
             case "Logistica.fxml": opcion = btnLogistica; break;
             case "Ventas.fxml": opcion = btnVentas; break;
             default: return;
@@ -184,6 +187,11 @@ public class MainShellController {
     @FXML
     private void navEventos() {
         ViewSwitcher.cargarVista("Eventos.fxml");
+    }
+
+    @FXML
+    private void navBitacora() {
+        ViewSwitcher.cargarVista("Bitacora.fxml");
     }
 
     @FXML
