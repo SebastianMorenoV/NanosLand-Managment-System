@@ -1,10 +1,13 @@
 package com.mycompany.presentacion.controllers;
 
+import com.example.negocio.bitacora.usecase.BitacoraEventosUseCase;
 import com.example.negocio.evento.usecase.CambiarHorarioEventoUseCase;
+import com.mycompany.common.dtos.AnotacionBitacoraDTO;
 import com.mycompany.common.dtos.EventoDTO;
 import com.mycompany.common.dtos.ReporteLogisticaSemanalDTO;
 import com.mycompany.persistencia.enums.EstadoEvento;
 import com.mycompany.presentacion.utils.ComboHoras;
+import com.mycompany.presentacion.utils.DialogoBitacora;
 import com.mycompany.presentacion.utils.ModalHelper;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -46,12 +49,14 @@ public class EventoDetallesModalController {
     @FXML private Button btnReprogramar;
     @FXML private Button btnFinalizar;
     @FXML private Button btnEditarHorario;
+    @FXML private Button btnBitacora;
 
     private EventoDTO evento;
     private Runnable onEstadoActualizado;
 
     private final com.example.negocio.evento.usecase.ActualizarEstadoEventoUseCase actualizarEstadoEventoUseCase;
     private final CambiarHorarioEventoUseCase cambiarHorarioEventoUseCase;
+    private final BitacoraEventosUseCase bitacoraEventosUseCase;
 
     public void setEvento(EventoDTO evento, Runnable onEstadoActualizado) {
         this.evento = evento;
@@ -70,6 +75,7 @@ public class EventoDetallesModalController {
         lblFechaTurno.setText(fechaStr + " (" + turnoStr + ")");
 
         mostrarHorario();
+        mostrarBitacora();
 
         lblPaquete.setText(evento.getPaqueteDetalle() != null && !evento.getPaqueteDetalle().isBlank() ? evento.getPaqueteDetalle() : "Personalizado");
         lblNotas.setText((evento.getNotas() != null && !evento.getNotas().isBlank()) ? evento.getNotas() : "Sin notas adicionales.");
@@ -101,6 +107,29 @@ public class EventoDetallesModalController {
                 || evento.getEstadoEvento() == EstadoEvento.EN_CURSO)
                 && evento.getFecha() != null && !evento.getFecha().isAfter(java.time.LocalDate.now());
         if (btnFinalizar != null) btnFinalizar.setDisable(!sePuedeFinalizar);
+    }
+
+    /** El botón dice cuántas anotaciones tiene la bitácora del evento. */
+    private void mostrarBitacora() {
+        if (btnBitacora == null) return;
+        long n = 0;
+        try {
+            n = bitacoraEventosUseCase.contar(evento.getCotizacionId());
+        } catch (Exception ignorado) {
+            // Si no se puede contar, el botón solo dice "Bitácora".
+        }
+        btnBitacora.setText(n > 0 ? "Bitácora (" + n + ")" : "Bitácora");
+        btnBitacora.setDisable(evento.getCotizacionId() == null);
+    }
+
+    /** Anotaciones privadas del evento: no salen en ningún documento. */
+    @FXML
+    private void abrirBitacora() {
+        if (evento == null || evento.getCotizacionId() == null) return;
+        DialogoBitacora.abrirDeEvento(lblFolio.getScene().getWindow(), evento.getCotizacionId(),
+                AnotacionBitacoraDTO.describirEvento(evento.getNombreFestejado(), evento.getClienteNombre(), evento.getFecha())
+                + " · " + (evento.getClienteNombre() != null ? evento.getClienteNombre() : ""));
+        mostrarBitacora();
     }
 
     private void mostrarHorario() {

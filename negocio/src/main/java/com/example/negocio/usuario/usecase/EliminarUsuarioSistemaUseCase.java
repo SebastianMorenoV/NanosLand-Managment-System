@@ -3,6 +3,7 @@ package com.example.negocio.usuario.usecase;
 import com.example.negocio.exception.CotizacionException;
 import com.mycompany.persistencia.dominio.Usuario;
 import com.mycompany.persistencia.enums.RolUsuario;
+import com.mycompany.persistencia.repository.AnotacionBitacoraRepository;
 import com.mycompany.persistencia.repository.CotizacionRepository;
 import com.mycompany.persistencia.repository.UsuarioRepository;
 import com.mycompany.persistencia.repository.VentaRepository;
@@ -27,6 +28,7 @@ public class EliminarUsuarioSistemaUseCase {
     private final VentaRepository ventaRepository;
     private final com.mycompany.persistencia.repository.MovimientoInventarioRepository movimientoInventarioRepository;
     private final com.mycompany.persistencia.repository.CorteCajaRepository corteCajaRepository;
+    private final AnotacionBitacoraRepository anotacionBitacoraRepository;
 
     /** Baja lógica: el usuario ya no puede iniciar sesión; se puede reactivar. */
     @Transactional
@@ -40,6 +42,7 @@ public class EliminarUsuarioSistemaUseCase {
     /**
      * Borra la cuenta de la base de datos. Las cotizaciones, ventas, movimientos de inventario y
      * cortes de caja que registró se conservan, sin el dato de quién las hizo (ese dato no se muestra en ninguna pantalla).
+     * Sus anotaciones de la bitácora también se conservan, como de "Usuario eliminado".
      *
      * @param solicitanteId usuario con la sesión abierta: no puede eliminarse a sí mismo
      */
@@ -57,6 +60,7 @@ public class EliminarUsuarioSistemaUseCase {
         movimientoInventarioRepository.quitarUsuario(usuario);
         corteCajaRepository.quitarUsuarioApertura(usuario);
         corteCajaRepository.quitarUsuarioCierre(usuario);
+        anotacionBitacoraRepository.quitarAutor(usuario);
         usuarioRepository.delete(usuario);
     }
 

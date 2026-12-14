@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<VBox spacing="15" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.mycompany.presentacion.controllers.BitacoraController">
+    <padding><Insets top="28" right="36" bottom="24" left="36"/></padding>
+
+    <HBox alignment="CENTER_LEFT" spacing="10">
+        <VBox HBox.hgrow="ALWAYS" spacing="2">
+            <Label text="Bitácora de eventos" style="-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"/>
+            <Label text="Lo que se anotó de cada evento: cómo eran los anfitriones, qué proveedores llevaron, qué pasó. Solo se ve aquí; no sale en ningún documento." wrapText="true" style="-fx-text-fill: #7f8c8d; -fx-font-size: 13px;"/>
+        </VBox>
+    </HBox>
+
+    <VBox styleClass="tarjeta-blanca" VBox.vgrow="ALWAYS" spacing="14">
+        <HBox fx:id="boxFiltros" spacing="8" alignment="CENTER_LEFT">
+            <Region HBox.hgrow="ALWAYS"/>
+            <TextField fx:id="txtBuscar" promptText="Buscar por cliente, festejado, folio o palabra..." prefWidth="320" styleClass="text-field-moderno"/>
+        </HBox>
+
+        <Label fx:id="lblResumen" styleClass="label-pequeno"/>
+
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" styleClass="bitacora-scroll">
+            <VBox fx:id="listaBitacora" spacing="14" styleClass="fondo-blanco"/>
+        </ScrollPane>
+
+        <Label text="Las anotaciones se escriben desde el detalle de cada evento (botón Bitácora) o desde su cotización. Para corregir o borrar una, ábrela con el botón Abrir."
+               wrapText="true" styleClass="texto-ayuda"/>
+    </VBox>
+</VBox>
