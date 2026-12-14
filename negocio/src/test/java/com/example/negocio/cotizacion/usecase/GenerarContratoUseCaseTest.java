@@ -85,8 +85,8 @@ class GenerarContratoUseCaseTest {
     }
 
     @Test
-    void sinNotasDejaElRenglonParaEscribirlas() throws Exception {
-        assertThat(texto()).contains("Nota: ____");
+    void sinNotasNoLlevaElRenglonDeNotas() throws Exception {
+        assertThat(texto()).doesNotContain("Nota:");
     }
 
     @Test
