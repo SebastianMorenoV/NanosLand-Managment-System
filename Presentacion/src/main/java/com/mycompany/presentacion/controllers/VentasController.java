@@ -246,11 +246,19 @@ public class VentasController {
         cargarCaja();
     }
 
+    /**
+     * Con una diferencia mayor a esta (de más o de menos) se pide confirmar el efectivo contado:
+     * casi siempre es un cero de más o de menos al escribirlo.
+     */
+    private static final double DIFERENCIA_PARA_CONFIRMAR = 200;
+
     private void hacerCorte() {
         CorteCajaDTO corte = dialogoMonto("Corte de caja",
                 "Cuenta el efectivo que hay en la caja (billetes y monedas, con el fondo) y escribe el total.",
                 "EFECTIVO CONTADO", true, "Hacer corte",
-                (monto, nota) -> corteCajaUseCase.hacerCorte(monto, nota, usuarioId()));
+                (monto, nota) -> confirmarContado(monto)
+                        ? corteCajaUseCase.hacerCorte(monto, nota, usuarioId())
+                        : null);
         cargarCaja();
         cargarVentas();
         if (corte != null) {
@@ -258,6 +266,34 @@ public class VentasController {
         }
     }
 
+    /**
+     * Si el contado se aleja mucho de lo que debe haber, pregunta antes de hacer el corte (que ya
+     * no se puede repetir ese día). Devuelve si se hace el corte.
+     */
+    private boolean confirmarContado(double contado) {
+        CorteCajaDTO abierta = corteCajaUseCase.cajaAbierta().orElse(null);
+        if (abierta == null) {
+            return true; // El caso de uso da el aviso.
+        }
+        double diferencia = Math.round((contado - abierta.getEfectivoEsperado()) * 100.0) / 100.0;
+        if (Math.abs(diferencia) <= DIFERENCIA_PARA_CONFIRMAR) {
+            return true;
+        }
+        ButtonType si = new ButtonType("Sí, hacer corte", ButtonBar.ButtonData.OK_DONE);
+        ButtonType corregir = new ButtonType("Corregir", ButtonBar.ButtonData.CANCEL_CLOSE);
+        Alert confirmar = new Alert(Alert.AlertType.WARNING, "", si, corregir);
+        confirmar.setTitle("Revisa el efectivo contado");
+        confirmar.setHeaderText("¿Seguro que contaste " + dinero(contado) + "?");
+        confirmar.setContentText("Debería haber " + dinero(abierta.getEfectivoEsperado())
+                + " (fondo " + dinero(abierta.getFondoInicial()) + " + ventas en efectivo "
+                + dinero(abierta.getVentasEfectivo()) + ").\n\n"
+                + (diferencia > 0 ? "Sobrarían " : "Faltarían ") + dinero(Math.abs(diferencia))
+                + ". Revisa que no haya un cero de más o de menos: el corte de hoy ya no se puede repetir.");
+        confirmar.initOwner(btnRegistrar.getScene().getWindow());
+        return confirmar.showAndWait().filter(si::equals).isPresent();
+    }
+
+    /** Lo que hace el botón del diálogo; si devuelve nulo, el diálogo sigue abierto para corregir. */
     private interface AccionMonto {
         CorteCajaDTO aplicar(double monto, String nota);
     }
@@ -286,6 +322,13 @@ public class VentasController {
         txtMonto.setPromptText("$0.00");
         txtMonto.setTextFormatter(new TextFormatter<>(cambio ->
                 cambio.getControlNewText().matches("\\d{0,7}(\\.\\d{0,2})?") ? cambio : null));
+        // La cantidad con formato de dinero mientras se escribe, para notar un cero de más.
+        Label lblCantidad = new Label();
+        lblCantidad.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #1a82b8;");
+        txtMonto.textProperty().addListener((obs, anterior, texto) -> {
+            String limpio = texto == null ? "" : texto.trim();
+            lblCantidad.setText(limpio.isEmpty() || limpio.equals(".") ? "" : "= " + dinero(Double.parseDouble(limpio)));
+        });
         TextField txtNota = new TextField();
         txtNota.getStyleClass().add("text-field-moderno");
         txtNota.setPromptText("Opcional");
@@ -303,6 +346,7 @@ public class VentasController {
         lblMonto.getStyleClass().add("label-pequeno");
         campos.add(lblMonto, 0, 0);
         campos.add(txtMonto, 0, 1);
+        campos.add(lblCantidad, 0, 2);
         txtMonto.setPrefWidth(150);
         if (conNota) {
             Label lblNota = new Label("NOTA");
@@ -325,6 +369,11 @@ public class VentasController {
                     throw new CotizacionException("Escribe la cantidad (puede ser 0).");
                 }
                 resultado[0] = accion.aplicar(Double.parseDouble(texto), txtNota.getText());
+                if (resultado[0] == null) {
+                    // Se quiso corregir: el diálogo sigue abierto.
+                    evento.consume();
+                    javafx.application.Platform.runLater(txtMonto::requestFocus);
+                }
             } catch (CotizacionException e) {
                 lblAviso.setText(e.getMessage());
                 lblAviso.setVisible(true);
