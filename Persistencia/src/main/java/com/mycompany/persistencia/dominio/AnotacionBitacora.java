@@ -38,8 +38,12 @@ public class AnotacionBitacora {
     @Column(nullable = false, length = LARGO_MAXIMO)
     private String texto;
 
-    /** Nula si se guardó sin etiqueta. */
+    /**
+     * Nula si se guardó sin etiqueta. varchar y no ENUM nativo: ddl-auto=update no modifica
+     * columnas ENUM existentes, así que una etiqueta nueva no se podría guardar.
+     */
     @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(20)")
     private EtiquetaBitacora etiqueta;
 
     /** Quién la escribió. Nulo si ese usuario se eliminó. */
