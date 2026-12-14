@@ -13,6 +13,11 @@ public class EstadoCuentaDTO {
     private String folioCotizacion;
     private String fechaEventoFormateada;
     private String estadoEvento;
+    /**
+     * El evento se canceló: el cliente pierde lo que pagó y no se le cobra el resto,
+     * así que su saldo pendiente es cero.
+     */
+    private boolean cancelado;
 
     // Desglose Financiero
     private double precioPaqueteBase;

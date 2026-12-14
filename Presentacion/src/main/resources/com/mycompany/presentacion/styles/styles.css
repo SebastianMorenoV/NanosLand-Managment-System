@@ -1266,3 +1266,82 @@
 .boton-ver-contrasena:hover {
     -fx-background-color: #e8f4fa;
 }
+
+/* =================================================== */
+/* 23. CALENDARIO DE COBRANZA (ESTADO DE CUENTA)       */
+/* =================================================== */
+/* Verde: pagado · Naranja: debe, en plazo · Rojo: vencido.
+   El texto de cada evento también lo dice, así no depende solo del color. */
+
+.celda-cobro {
+    -fx-background-color: #f8f9fa;
+    -fx-background-radius: 8px;
+    -fx-border-color: #e8ecef;
+    -fx-border-radius: 8px;
+    -fx-border-width: 1px;
+    -fx-padding: 8px;
+    -fx-alignment: TOP_LEFT;
+}
+
+.celda-cobro-hoy {
+    -fx-background-color: #eef7fc;
+    -fx-border-color: #1a82b8;
+    -fx-border-width: 2px;
+}
+
+.chip-cobro {
+    -fx-background-radius: 6px;
+    -fx-border-radius: 6px;
+    -fx-border-width: 0 0 0 4px;
+    -fx-padding: 4px 6px;
+    -fx-cursor: hand;
+}
+
+.chip-cobro:hover {
+    -fx-opacity: 0.8;
+}
+
+.chip-cobro-titulo {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #2c3e50;
+}
+
+.chip-cobro-monto {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.chip-cobro-limite {
+    -fx-font-size: 10px;
+    -fx-text-fill: #7e5109;
+}
+
+.chip-cobro-pagado {
+    -fx-background-color: #e9f7ef;
+    -fx-border-color: #27ae60;
+}
+.chip-cobro-pagado .chip-cobro-monto {
+    -fx-text-fill: #1e8449;
+}
+
+.chip-cobro-en-plazo {
+    -fx-background-color: #fef5e7;
+    -fx-border-color: #f39c12;
+}
+.chip-cobro-en-plazo .chip-cobro-monto {
+    -fx-text-fill: #b9770e;
+}
+
+.chip-cobro-vencido {
+    -fx-background-color: #fdedec;
+    -fx-border-color: #e74c3c;
+}
+.chip-cobro-vencido .chip-cobro-monto {
+    -fx-text-fill: #c0392b;
+}
+
+/* Columna "Estado" de la tabla por fechas */
+.texto-cobro-pagado    { -fx-text-fill: #1e8449; -fx-font-weight: bold; }
+.texto-cobro-en-plazo  { -fx-text-fill: #b9770e; -fx-font-weight: bold; }
+.texto-cobro-vencido   { -fx-text-fill: #c0392b; -fx-font-weight: bold; }

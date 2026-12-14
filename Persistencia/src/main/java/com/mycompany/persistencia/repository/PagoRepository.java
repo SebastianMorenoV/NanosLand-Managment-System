@@ -21,6 +21,14 @@ public interface PagoRepository extends JpaRepository<Pago, Long>{
 
     List<Pago> findByFechaHoraBetween(java.time.LocalDateTime inicio, java.time.LocalDateTime fin);
 
+    /**
+     * Total pagado de cada cotización dada, en una sola consulta.
+     * Cada renglón es {id de la cotización, suma de sus pagos}; las que no tienen pagos no salen.
+     */
+    @Query("SELECT p.cotizacion.id, SUM(p.cantidad) FROM Pago p " +
+           "WHERE p.cotizacion.id IN :ids GROUP BY p.cotizacion.id")
+    List<Object[]> sumarPorCotizacion(@Param("ids") java.util.Collection<Long> ids);
+
     /** Cotizaciones que han recibido al menos un pago. */
     @Query("SELECT DISTINCT p.cotizacion.id FROM Pago p WHERE p.cotizacion IS NOT NULL")
     List<Long> findCotizacionIdsConPagos();
