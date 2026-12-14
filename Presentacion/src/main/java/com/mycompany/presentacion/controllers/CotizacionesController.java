@@ -143,9 +143,10 @@ public class CotizacionesController {
         colCliente.setCellValueFactory(new PropertyValueFactory<>("nombreCliente"));
         colFestejado.setCellValueFactory(c -> {
             CotizacionDTO dto = c.getValue();
-            String festejado = dto.getNombreFestejado() != null ? dto.getNombreFestejado() : "";
+            // "Sofía (5 años) · Frozen"
+            String festejado = dto.getFestejadoTexto() != null ? dto.getFestejadoTexto() : "";
             String tematica = dto.getTematica() != null && !dto.getTematica().isBlank()
-                    ? " (" + dto.getTematica() + ")" : "";
+                    ? (festejado.isEmpty() ? "" : " · ") + dto.getTematica() : "";
             return new SimpleStringProperty(festejado + tematica);
         });
         colTotal.setCellValueFactory(new PropertyValueFactory<>("total"));

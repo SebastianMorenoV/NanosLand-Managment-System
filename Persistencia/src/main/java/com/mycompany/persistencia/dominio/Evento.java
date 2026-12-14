@@ -44,6 +44,10 @@ public class Evento {
     private EstadoEvento estado = EstadoEvento.TENTATIVO;
 
     private String nombreFestejado;
+
+    /** Años que cumple el festejado; nulo si no se capturó. */
+    @Column(name = "edad_festejado")
+    private Integer edadFestejado;
     
     private String tematica;
 

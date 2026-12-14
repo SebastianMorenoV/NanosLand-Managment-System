@@ -135,8 +135,10 @@ public class EventosController {
 
         colFestejado.setCellValueFactory(cellData -> {
             EventoDTO dto = cellData.getValue();
-            String fest = dto.getNombreFestejado() != null ? dto.getNombreFestejado() : "";
-            String tema = (dto.getTematica() != null && !dto.getTematica().isBlank()) ? " (" + dto.getTematica() + ")" : "";
+            // "Sofía (5 años) · Frozen"
+            String fest = dto.getFestejadoTexto() != null ? dto.getFestejadoTexto() : "";
+            String tema = (dto.getTematica() != null && !dto.getTematica().isBlank())
+                    ? (fest.isEmpty() ? "" : " · ") + dto.getTematica() : "";
             return new javafx.beans.property.SimpleStringProperty(fest + tema);
         });
 

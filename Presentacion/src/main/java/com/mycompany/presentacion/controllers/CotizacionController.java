@@ -146,6 +146,9 @@ public class CotizacionController {
     private Label lblErrorTurnos;
     @FXML
     private TextField txtNombreFestejado;
+    /** Años que cumple; opcional. */
+    @FXML
+    private TextField txtEdadFestejado;
     @FXML
     private TextField txtTematica;
     @FXML private VBox panelPagos;
@@ -405,6 +408,11 @@ public class CotizacionController {
         comboHoraInicio.valueProperty().addListener((obs, old, val) -> validarFormularioCompleto());
         comboHoraFin.valueProperty().addListener((obs, old, val) -> validarFormularioCompleto());
         if (txtNombreFestejado != null) txtNombreFestejado.textProperty().addListener((obs, old, val) -> validarFormularioCompleto());
+        if (txtEdadFestejado != null) {
+            // Solo números, hasta 3 cifras (el máximo lo revisa el caso de uso).
+            txtEdadFestejado.setTextFormatter(new TextFormatter<String>(cambio ->
+                    cambio.getControlNewText().matches("\\d{0,3}") ? cambio : null));
+        }
         if (txtTematica != null) txtTematica.textProperty().addListener((obs, old, val) -> validarFormularioCompleto());
 
         actualizarTotalEstimado();
@@ -736,6 +744,7 @@ public class CotizacionController {
 
         textAreaNotas.setText(cotizacion.getNotas() != null ? cotizacion.getNotas() : "");
         txtNombreFestejado.setText(cotizacion.getNombreFestejado() != null ? cotizacion.getNombreFestejado() : "");
+        txtEdadFestejado.setText(cotizacion.getEdadFestejado() != null ? String.valueOf(cotizacion.getEdadFestejado()) : "");
         txtTematica.setText(cotizacion.getTematica() != null ? cotizacion.getTematica() : "");
 
         // Seleccionamos los extras previamente guardados y los metemos a la lista visual
@@ -862,7 +871,8 @@ public class CotizacionController {
         return comboClientes.getValue() != null || comboPaquetes.getValue() != null
                 || comboHoraInicio.getValue() != null || comboHoraFin.getValue() != null
                 || !extrasSeleccionados.isEmpty() || !mejorasSeleccionadas.isEmpty() || descuentoEspecialTipo != null
-                || !textoVacio(txtNombreFestejado.getText()) || !textoVacio(txtTematica.getText())
+                || !textoVacio(txtNombreFestejado.getText()) || !textoVacio(txtEdadFestejado.getText())
+                || !textoVacio(txtTematica.getText())
                 || !textoVacio(textAreaNotas.getText());
     }
 
@@ -899,6 +909,7 @@ public class CotizacionController {
         if (comboHoraFin != null) comboHoraFin.setDisable(soloLectura);
         if (textAreaNotas != null) textAreaNotas.setDisable(soloLectura);
         if (txtNombreFestejado != null) txtNombreFestejado.setDisable(soloLectura);
+        if (txtEdadFestejado != null) txtEdadFestejado.setDisable(soloLectura);
         if (txtTematica != null) txtTematica.setDisable(soloLectura);
         if (btnAnadirServicio != null) btnAnadirServicio.setDisable(soloLectura);
         if (listaServiciosExtras != null) listaServiciosExtras.setDisable(soloLectura);
@@ -1018,6 +1029,8 @@ public class CotizacionController {
         dto.setHoraFin(horaFin);
         dto.setNotas(notas != null && !notas.isBlank() ? notas.trim() : null);
         dto.setNombreFestejado(nombreFestejado != null && !nombreFestejado.isBlank() ? nombreFestejado.trim() : null);
+        String edad = txtEdadFestejado.getText();
+        dto.setEdadFestejado(edad != null && !edad.isBlank() ? Integer.valueOf(edad.trim()) : null);
         dto.setTematica(tematica != null && !tematica.isBlank() ? tematica.trim() : null);
         dto.setEstado(estadoObjetivo);
 

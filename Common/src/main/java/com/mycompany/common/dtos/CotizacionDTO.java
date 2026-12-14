@@ -22,6 +22,8 @@ public class CotizacionDTO {
     private Long clienteId;
     private String nombreCliente;
     private String nombreFestejado;
+    /** Años que cumple el festejado; nulo si no se capturó. */
+    private Integer edadFestejado;
     private double total;
     private String notas;
     private EstadoCotizacion estado;
@@ -70,4 +72,9 @@ public class CotizacionDTO {
     private Double descuentoEspecialValor;
     /** Solo de salida: pesos que descontó el descuento especial, o nulo. */
     private Double descuentoEspecialMonto;
+
+    /** El festejado con su edad, por ejemplo "Sofía (5 años)". */
+    public String getFestejadoTexto() {
+        return com.mycompany.common.util.Festejado.texto(nombreFestejado, edadFestejado);
+    }
 }

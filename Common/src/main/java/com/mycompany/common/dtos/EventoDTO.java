@@ -23,6 +23,8 @@ public class EventoDTO {
     private LocalTime horaFin;
     private TurnoEvento turno;
     private String nombreFestejado;
+    /** Años que cumple el festejado; nulo si no se capturó. */
+    private Integer edadFestejado;
     private String tematica;
     private String notas;
     private Long cotizacionId;
@@ -37,4 +39,9 @@ public class EventoDTO {
     private com.mycompany.persistencia.enums.EstadoEvento estadoEvento;
     private double totalCotizacion;
     private double totalCargosExtras;
+
+    /** El festejado con su edad, por ejemplo "Sofía (5 años)". */
+    public String getFestejadoTexto() {
+        return com.mycompany.common.util.Festejado.texto(nombreFestejado, edadFestejado);
+    }
 }

@@ -237,4 +237,30 @@ class CrearCotizacionUseCaseTest {
         // El descuento es solo del paquete: los extras van a su precio.
         assertThat(c.getTotal()).isEqualTo(20630);
     }
+
+    @Test
+    void guardaElNombreYLaEdadDelFestejado() {
+        CotizacionDTO dto = dto(1, null, null);
+        dto.setNombreFestejado("Sofía");
+        dto.setEdadFestejado(5);
+
+        crear.crearCotizacion(dto);
+
+        assertThat(guardada().getEvento().getNombreFestejado()).isEqualTo("Sofía");
+        assertThat(guardada().getEvento().getEdadFestejado()).isEqualTo(5);
+    }
+
+    @Test
+    void laEdadDelFestejadoEsOpcionalPeroTieneLimite() {
+        CotizacionDTO sinEdad = dto(1, null, null);
+        crear.crearCotizacion(sinEdad);
+        assertThat(guardada().getEvento().getEdadFestejado()).isNull();
+
+        for (int edad : new int[]{-1, 121}) {
+            CotizacionDTO dto = dto(1, null, null);
+            dto.setEdadFestejado(edad);
+            assertThatThrownBy(() -> crear.crearCotizacion(dto))
+                .hasMessage("La edad del festejado debe ser de 0 a 120 años.");
+        }
+    }
 }

@@ -109,7 +109,8 @@ public class GenerarReporteLogisticaSemanalUseCase {
             dto.setCliente(cotizacion.getCliente().getNombre());
             dto.setTelefono(cotizacion.getCliente().getTelefono());
         }
-        dto.setFestejado(evento.getNombreFestejado());
+        // Con la edad: a decoración le sirve (velas, números).
+        dto.setFestejado(com.mycompany.common.util.Festejado.texto(evento.getNombreFestejado(), evento.getEdadFestejado()));
         dto.setTematica(evento.getTematica());
         dto.setPaquete(cotizacion.getPaquete() == null ? null : com.mycompany.common.util.DescripcionPaquete.de(
             cotizacion.getPaquete().getNombre(),

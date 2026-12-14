@@ -61,7 +61,7 @@ public class EventoDetallesModalController {
 
         lblFolio.setText(evento.getFolioCotizacion() != null ? evento.getFolioCotizacion() : "SIN FOLIO");
         lblCliente.setText("Cliente: " + (evento.getClienteNombre() != null ? evento.getClienteNombre() : "No especificado"));
-        lblFestejado.setText(evento.getNombreFestejado() != null ? evento.getNombreFestejado() : "-");
+        lblFestejado.setText(evento.getFestejadoTexto() != null ? evento.getFestejadoTexto() : "-");
         lblTematica.setText(evento.getTematica() != null ? evento.getTematica() : "-");
 
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd/MM/yyyy");
