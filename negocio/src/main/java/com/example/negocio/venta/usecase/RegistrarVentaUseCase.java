@@ -37,6 +37,7 @@ public class RegistrarVentaUseCase {
     private final VentaRepository ventaRepository;
     private final ProductoRepository productoRepository;
     private final UsuarioRepository usuarioRepository;
+    private final InventarioProductosUseCase inventario;
 
     /**
      * @param productos  producto y cantidad de cada renglón; el precio se toma del catálogo.
@@ -76,7 +77,8 @@ public class RegistrarVentaUseCase {
 
         double total = 0.0;
         for (Map.Entry<Long, Integer> renglon : cantidades.entrySet()) {
-            Producto producto = productoRepository.findById(renglon.getKey())
+            // Bloqueado hasta guardar la venta: así dos ventas a la vez no se llevan la misma pieza.
+            Producto producto = productoRepository.findParaActualizar(renglon.getKey())
                 .filter(Producto::isActivo)
                 .orElseThrow(() -> new CotizacionException(
                     "Uno de los productos ya no está disponible. Revisa la venta."));
@@ -84,6 +86,7 @@ public class RegistrarVentaUseCase {
                 throw new CotizacionException("La cantidad de " + producto.getNombre()
                     + " no puede ser mayor a " + CANTIDAD_MAXIMA + ".");
             }
+            inventario.validarQueAlcance(producto, renglon.getValue());
             DetalleVenta detalle = new DetalleVenta();
             detalle.setVenta(venta);
             detalle.setProducto(producto);
@@ -96,7 +99,9 @@ public class RegistrarVentaUseCase {
         venta.setTotal(aCentavos(total));
         venta.setFolio(generarFolio());
 
-        return VentaMapper.toDTO(ventaRepository.save(venta));
+        Venta guardada = ventaRepository.save(venta);
+        inventario.salidaPorVenta(guardada, usuario);
+        return VentaMapper.toDTO(guardada);
     }
 
     /** Folio VEN-AAAA-NNNN; las canceladas conservan el suyo. */

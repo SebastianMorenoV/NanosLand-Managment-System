@@ -30,4 +30,21 @@ public class Producto {
 
     @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean activo = true;
+
+    /**
+     * Cuántas piezas hay. Nulo mientras no se haya contado: un producto sin contar se puede
+     * vender sin límite (así no se detienen las ventas de los productos que ya existían).
+     * Cada cambio queda en {@link MovimientoInventario}.
+     */
+    @Column(name = "existencia")
+    private Integer existencia;
+
+    /** Con cuántas piezas o menos se avisa que quedan pocas. Nulo: sin aviso. */
+    @Column(name = "existencia_minima")
+    private Integer existenciaMinima;
+
+    /** Si se lleva la cuenta de sus piezas (ya se contó al menos una vez). */
+    public boolean controlaExistencia() {
+        return existencia != null;
+    }
 }

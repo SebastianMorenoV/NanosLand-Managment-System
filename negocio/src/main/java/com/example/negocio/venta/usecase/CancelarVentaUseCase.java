@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
 
 /**
  * Cancela una venta capturada por error. No se borra: queda con quién y cuándo
- * la canceló, y deja de contar en los ingresos.
+ * la canceló, deja de contar en los ingresos y sus piezas regresan al inventario.
  */
 @Service
 @RequiredArgsConstructor
@@ -26,6 +26,7 @@ public class CancelarVentaUseCase {
 
     private final VentaRepository ventaRepository;
     private final UsuarioRepository usuarioRepository;
+    private final InventarioProductosUseCase inventario;
 
     /** El administrador solo cancela ventas del día; el dueño, de cualquier fecha. */
     @Transactional
@@ -50,6 +51,8 @@ public class CancelarVentaUseCase {
         venta.setEstado(EstadoVenta.CANCELADA);
         venta.setFechaCancelacion(LocalDateTime.now());
         venta.setUsuarioCancelacion(usuario);
+        // Las piezas regresan al inventario.
+        inventario.entradaPorCancelacion(venta, usuario);
         return VentaMapper.toDTO(venta);
     }
 }

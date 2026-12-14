@@ -2,7 +2,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
-<VBox spacing="14" prefWidth="560" prefHeight="560" stylesheets="@../styles/styles.css" style="-fx-background-color: #ffffff;"
+<VBox spacing="14" prefWidth="820" prefHeight="600" stylesheets="@../styles/styles.css" style="-fx-background-color: #ffffff;"
       xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.mycompany.presentacion.controllers.ProductosModalController">
     <padding><Insets top="24" right="28" bottom="20" left="28"/></padding>
@@ -24,7 +24,16 @@
                 <Label text="PRECIO" styleClass="label-pequeno"/>
                 <TextField fx:id="txtPrecio" promptText="Ej: 50" styleClass="text-field-moderno" onAction="#guardar"/>
             </VBox>
+            <VBox fx:id="boxExistenciaInicial" spacing="4" prefWidth="130" minWidth="130">
+                <Label text="PIEZAS QUE HAY" styleClass="label-pequeno"/>
+                <TextField fx:id="txtExistenciaInicial" promptText="Opcional" styleClass="text-field-moderno" onAction="#guardar"/>
+            </VBox>
+            <VBox spacing="4" prefWidth="150" minWidth="150">
+                <Label text="AVISAR CUANDO QUEDEN" styleClass="label-pequeno"/>
+                <TextField fx:id="txtMinimo" promptText="Opcional" styleClass="text-field-moderno" onAction="#guardar"/>
+            </VBox>
         </HBox>
+        <Label fx:id="lblAyudaExistencia" wrapText="true" text="Si no capturas las piezas, el producto se vende sin límite hasta que lo cuentes." style="-fx-font-size: 12px; -fx-text-fill: #7f8c8d;"/>
         <Label fx:id="lblError" wrapText="true" visible="false" managed="false" style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #c0392b;"/>
         <HBox spacing="8" alignment="CENTER_RIGHT">
             <Button fx:id="btnCancelarEdicion" text="Cancelar" minWidth="-Infinity" styleClass="boton-texto-gris" visible="false" managed="false" onAction="#cancelarEdicion"/>

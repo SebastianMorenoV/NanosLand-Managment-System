@@ -25,6 +25,7 @@ public class EliminarUsuarioSistemaUseCase {
     private final UsuarioRepository usuarioRepository;
     private final CotizacionRepository cotizacionRepository;
     private final VentaRepository ventaRepository;
+    private final com.mycompany.persistencia.repository.MovimientoInventarioRepository movimientoInventarioRepository;
 
     /** Baja lógica: el usuario ya no puede iniciar sesión; se puede reactivar. */
     @Transactional
@@ -36,8 +37,8 @@ public class EliminarUsuarioSistemaUseCase {
     }
 
     /**
-     * Borra la cuenta de la base de datos. Las cotizaciones y ventas que registró se
-     * conservan, sin el dato de quién las hizo (ese dato no se muestra en ninguna pantalla).
+     * Borra la cuenta de la base de datos. Las cotizaciones, ventas y movimientos de inventario
+     * que registró se conservan, sin el dato de quién las hizo (ese dato no se muestra en ninguna pantalla).
      *
      * @param solicitanteId usuario con la sesión abierta: no puede eliminarse a sí mismo
      */
@@ -52,6 +53,7 @@ public class EliminarUsuarioSistemaUseCase {
         cotizacionRepository.quitarUsuario(usuario);
         ventaRepository.quitarUsuario(usuario);
         ventaRepository.quitarUsuarioCancelacion(usuario);
+        movimientoInventarioRepository.quitarUsuario(usuario);
         usuarioRepository.delete(usuario);
     }
 
