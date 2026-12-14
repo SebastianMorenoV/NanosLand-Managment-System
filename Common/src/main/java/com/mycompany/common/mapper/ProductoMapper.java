@@ -14,6 +14,8 @@ public final class ProductoMapper {
         dto.setId(producto.getId());
         dto.setNombre(producto.getNombre());
         dto.setPrecio(producto.getPrecio());
+        dto.setExistencia(producto.getExistencia());
+        dto.setExistenciaMinima(producto.getExistenciaMinima());
         return dto;
     }
 }

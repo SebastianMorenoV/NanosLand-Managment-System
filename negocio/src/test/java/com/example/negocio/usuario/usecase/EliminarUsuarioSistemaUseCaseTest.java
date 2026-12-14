@@ -29,6 +29,7 @@ class EliminarUsuarioSistemaUseCaseTest {
     @Mock UsuarioRepository usuarioRepository;
     @Mock CotizacionRepository cotizacionRepository;
     @Mock VentaRepository ventaRepository;
+    @Mock com.mycompany.persistencia.repository.MovimientoInventarioRepository movimientoInventarioRepository;
 
     EliminarUsuarioSistemaUseCase casoDeUso;
 
@@ -37,7 +38,8 @@ class EliminarUsuarioSistemaUseCaseTest {
 
     @BeforeEach
     void setUp() {
-        casoDeUso = new EliminarUsuarioSistemaUseCase(usuarioRepository, cotizacionRepository, ventaRepository);
+        casoDeUso = new EliminarUsuarioSistemaUseCase(usuarioRepository, cotizacionRepository, ventaRepository,
+            movimientoInventarioRepository);
         lenient().when(usuarioRepository.findById(1L)).thenReturn(Optional.of(dueno));
         lenient().when(usuarioRepository.findById(2L)).thenReturn(Optional.of(admin));
     }
@@ -82,10 +84,11 @@ class EliminarUsuarioSistemaUseCaseTest {
     void eliminarConservaCotizacionesYVentasYBorraLaCuenta() {
         casoDeUso.eliminarDefinitivamente(2L, 1L);
 
-        InOrder orden = inOrder(cotizacionRepository, ventaRepository, usuarioRepository);
+        InOrder orden = inOrder(cotizacionRepository, ventaRepository, movimientoInventarioRepository, usuarioRepository);
         orden.verify(cotizacionRepository).quitarUsuario(admin);
         orden.verify(ventaRepository).quitarUsuario(admin);
         orden.verify(ventaRepository).quitarUsuarioCancelacion(admin);
+        orden.verify(movimientoInventarioRepository).quitarUsuario(admin);
         orden.verify(usuarioRepository).delete(admin);
     }
 

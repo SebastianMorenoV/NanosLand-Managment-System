@@ -157,12 +157,36 @@ public class VentasController {
     }
 
     private Button botonProducto(ProductoDTO producto) {
-        Button boton = new Button(producto.getNombre() + "\n" + dinero(producto.getPrecio()));
+        // Agotado: se ve en gris (no deslavado) y no se puede tocar.
+        String color = producto.isAgotado() ? "#95a5a6" : "#1a82b8";
+        Label nombre = new Label(producto.getNombre());
+        nombre.setWrapText(true);
+        nombre.setTextAlignment(TextAlignment.CENTER);
+        nombre.setMaxWidth(134);
+        nombre.setAlignment(Pos.CENTER);
+        // Opacidad completa: desactivado (agotado) se lee igual, solo en gris.
+        nombre.setStyle("-fx-opacity: 1; -fx-font-weight: bold; -fx-text-fill: " + color + ";");
+        Label precio = new Label(dinero(producto.getPrecio()));
+        precio.setStyle("-fx-opacity: 1; -fx-font-weight: bold; -fx-text-fill: " + color + ";");
+        VBox contenido = new VBox(1, nombre, precio);
+        contenido.setAlignment(Pos.CENTER);
+        if (!producto.isSinContar()) {
+            // Cuántas quedan: rojo si se acabó, naranja si quedan pocas.
+            Label existencia = new Label(producto.getTextoExistencia());
+            existencia.setStyle("-fx-opacity: 1; -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: "
+                    + ProductosModalController.colorExistencia(producto) + ";");
+            contenido.getChildren().add(existencia);
+        }
+
+        Button boton = new Button();
+        boton.setGraphic(contenido);
         boton.getStyleClass().add("boton-azul-claro");
-        boton.setWrapText(true);
-        boton.setTextAlignment(TextAlignment.CENTER);
         boton.setAlignment(Pos.CENTER);
-        boton.setPrefSize(150, 78);
+        // Alto para nombres de hasta tres renglones, con el precio y lo que queda.
+        boton.setPrefSize(150, 100);
+        boton.setDisable(producto.isAgotado());
+        boton.setStyle("-fx-padding: 6 8 6 8;"
+                + (producto.isAgotado() ? " -fx-opacity: 1; -fx-background-color: #f4f6f7;" : ""));
         boton.setOnAction(e -> cambiarCantidad(producto, 1));
         return boton;
     }
@@ -192,6 +216,15 @@ public class VentasController {
         Renglon renglon = carrito.computeIfAbsent(producto.getId(), id -> new Renglon(producto));
         int nueva = renglon.cantidad + cambio;
         if (nueva > RegistrarVentaUseCase.CANTIDAD_MAXIMA) {
+            return;
+        }
+        Integer existencia = renglon.producto.getExistencia();
+        if (cambio > 0 && existencia != null && nueva > existencia) {
+            if (renglon.cantidad <= 0) {
+                carrito.remove(producto.getId());
+            }
+            mostrarAviso(existencia <= 0 ? "Ya no hay " + producto.getNombre() + "."
+                    : "Solo quedan " + existencia + " de " + producto.getNombre() + ".");
             return;
         }
         renglon.cantidad = nueva;
@@ -284,6 +317,7 @@ public class VentasController {
             VentaDTO venta = registrarVentaUseCase.registrarVenta(
                     productos, metodo, sesionContext.getUsuarioAutenticado().getId());
             vaciarVenta();
+            cargarProductos();
             if (!LocalDate.now().equals(dpDia.getValue())) {
                 dpDia.setValue(LocalDate.now());
             } else {
@@ -300,6 +334,15 @@ public class VentasController {
     }
 
     private void mostrarMensaje(String texto) {
+        lblMensaje.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #27ae60;");
+        lblMensaje.setText(texto);
+        lblMensaje.setVisible(true);
+        lblMensaje.setManaged(true);
+    }
+
+    /** Un aviso en rojo debajo del total (por ejemplo, que ya no hay piezas). */
+    private void mostrarAviso(String texto) {
+        lblMensaje.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #c0392b;");
         lblMensaje.setText(texto);
         lblMensaje.setVisible(true);
         lblMensaje.setManaged(true);
@@ -381,7 +424,7 @@ public class VentasController {
         confirmar.setTitle("Cancelar venta");
         confirmar.setHeaderText("¿Cancelar esta venta de " + dinero(venta.getTotal()) + "?");
         confirmar.setContentText(venta.getResumen()
-                + "\n\nSeguirá en la lista como cancelada y ya no contará en los ingresos.");
+                + "\n\nSeguirá en la lista como cancelada, ya no contará en los ingresos y sus piezas regresarán al inventario.");
         Optional<ButtonType> respuesta = confirmar.showAndWait();
         if (respuesta.isEmpty() || respuesta.get() != si) {
             return;
@@ -394,6 +437,7 @@ public class VentasController {
             e.printStackTrace();
             RegistroErrores.avisar("No se pudo cancelar la venta", e);
         }
+        cargarProductos();
         cargarVentas();
     }
 
