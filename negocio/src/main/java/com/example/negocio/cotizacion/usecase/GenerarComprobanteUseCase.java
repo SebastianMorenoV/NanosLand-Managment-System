@@ -119,7 +119,9 @@ public class GenerarComprobanteUseCase {
             addRow(datos, "ESTADO:", cotizacion.getEstado() != null ? cotizacion.getEstado().name() : "-", boldFont, normalFont);
             addRow(datos, "CLIENTE:", cliente != null ? cliente.getNombre() : "-", boldFont, normalFont);
             addRow(datos, "TURNO:", evento != null && evento.getTurno() != null ? evento.getTurno().name() : "-", boldFont, normalFont);
-            addRow(datos, "FESTEJADO:", evento != null && evento.getNombreFestejado() != null ? evento.getNombreFestejado() : "-", boldFont, normalFont);
+            String festejado = evento == null ? null
+                : com.mycompany.common.util.Festejado.texto(evento.getNombreFestejado(), evento.getEdadFestejado());
+            addRow(datos, "FESTEJADO:", festejado != null ? festejado : "-", boldFont, normalFont);
             addRow(datos, "PAQUETE:", paquete != null ? PaqueteCotizado.nombre(cotizacion) : "-", boldFont, normalFont);
             if (cotizacion.getComida() != null) {
                 addRow(datos, "COMIDA:", cotizacion.getComida().getNombre(), boldFont, normalFont);

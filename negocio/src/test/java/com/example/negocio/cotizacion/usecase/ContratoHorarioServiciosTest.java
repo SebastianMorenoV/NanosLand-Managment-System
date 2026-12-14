@@ -282,4 +282,11 @@ class ContratoHorarioServiciosTest {
         extra(horaExtra, 1, null, null);
         cot.setNotas("Traen su propio pastel. La abuelita llega en silla de ruedas: dejar libre la entrada.");
     }
+
+    @Test
+    void elFestejadoVaConSuEdad() throws Exception {
+        cot.getEvento().setEdadFestejado(5);
+
+        assertThat(sinEspacios(texto())).contains(sinEspacios("FESTEJADO (A): Sofía (5 años)"));
+    }
 }

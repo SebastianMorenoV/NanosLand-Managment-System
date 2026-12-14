@@ -289,4 +289,18 @@ class ModificarCotizacionUseCaseTest {
         assertThat(c.getDescuentoNombre()).isEqualTo("Martes");
         assertThat(c.getTotal()).isEqualTo(21800);
     }
+
+    @Test
+    void cambiaLaEdadDelFestejado() {
+        Cotizacion c = existente(renta, null, null, 9800.0, 9800);
+        c.getEvento().setNombreFestejado("Sofía");
+        c.getEvento().setEdadFestejado(5);
+        CotizacionDTO dto = dto(1, null, null);
+        dto.setNombreFestejado("Sofía");
+        dto.setEdadFestejado(6);
+
+        modificar.modificarCotizacion(50L, dto);
+
+        assertThat(c.getEvento().getEdadFestejado()).isEqualTo(6);
+    }
 }

@@ -177,7 +177,7 @@ public class GenerarContratoUseCase {
             PdfPTable tableCliente = tablaDosColumnas();
             addPar(tableCliente, "NOMBRE:", cliente != null ? cliente.getNombre() : "", boldFont, normalFont, e);
             addPar(tableCliente, "TELÉFONO:", cliente != null && cliente.getTelefono() != null ? cliente.getTelefono() : "", boldFont, normalFont, e);
-            addPar(tableCliente, "FESTEJADO (A):", evento != null && evento.getNombreFestejado() != null ? evento.getNombreFestejado() : "", boldFont, normalFont, e);
+            addPar(tableCliente, "FESTEJADO (A):", evento != null && festejado(evento) != null ? festejado(evento) : "", boldFont, normalFont, e);
             addPar(tableCliente, "DIRECCIÓN:", direccion, boldFont, normalFont, e);
             document.add(tableCliente);
 
@@ -338,6 +338,11 @@ public class GenerarContratoUseCase {
             notas = cotizacion.getEvento().getNotas();
         }
         return notas == null || notas.isBlank() ? null : notas.trim();
+    }
+
+    /** "Sofía (5 años)". */
+    private static String festejado(com.mycompany.persistencia.dominio.Evento evento) {
+        return com.mycompany.common.util.Festejado.texto(evento.getNombreFestejado(), evento.getEdadFestejado());
     }
 
     /** Hoja tamaño oficio de México: 21.6 × 34 cm. */

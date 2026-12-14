@@ -34,6 +34,7 @@ public class CotizacionMapper {
             dto.setHoraInicio(cotizacion.getEvento().getHoraInicio());
             dto.setHoraFin(cotizacion.getEvento().getHoraFin());
             dto.setNombreFestejado(cotizacion.getEvento().getNombreFestejado());
+            dto.setEdadFestejado(cotizacion.getEvento().getEdadFestejado());
             dto.setTematica(cotizacion.getEvento().getTematica());
         }
         if (cotizacion.getCliente() != null) {

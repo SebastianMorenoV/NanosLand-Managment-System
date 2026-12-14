@@ -127,7 +127,7 @@ public class GenerarResumenInicioUseCase {
     }
 
     private static String descripcion(Evento evento) {
-        String festejado = evento.getNombreFestejado();
+        String festejado = com.mycompany.common.util.Festejado.texto(evento.getNombreFestejado(), evento.getEdadFestejado());
         String fiesta = festejado == null || festejado.isBlank() ? "Fiesta" : "Fiesta de " + festejado.trim();
         var cliente = evento.getCotizacion().getCliente();
         return cliente == null ? fiesta : fiesta + " · " + cliente.getNombre();

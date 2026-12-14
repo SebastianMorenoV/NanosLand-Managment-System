@@ -92,6 +92,11 @@ public class CrearCotizacionUseCase {
         if (dto.getNombreFestejado() != null && dto.getNombreFestejado().length() > 255) {
             throw new CotizacionException("El nombre del festejado es demasiado largo (máximo 255 caracteres).");
         }
+        if (dto.getEdadFestejado() != null
+                && (dto.getEdadFestejado() < 0 || dto.getEdadFestejado() > com.mycompany.common.util.Festejado.EDAD_MAXIMA)) {
+            throw new CotizacionException("La edad del festejado debe ser de 0 a "
+                + com.mycompany.common.util.Festejado.EDAD_MAXIMA + " años.");
+        }
         if (dto.getTematica() != null && dto.getTematica().length() > 255) {
             throw new CotizacionException("La temática es demasiado larga (máximo 255 caracteres).");
         }
@@ -159,6 +164,7 @@ public class CrearCotizacionUseCase {
         evento.setHoraInicio(dto.getHoraInicio());
         evento.setHoraFin(dto.getHoraFin());
         evento.setNombreFestejado(dto.getNombreFestejado());
+        evento.setEdadFestejado(dto.getEdadFestejado());
         evento.setTematica(dto.getTematica());
         evento.setEstado(EstadoEvento.TENTATIVO);
         evento.setCotizacion(cotizacion);

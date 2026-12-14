@@ -22,6 +22,7 @@ public class EventoMapper {
         dto.setHoraFin(evento.getHoraFin());
         dto.setTurno(evento.getTurno());
         dto.setNombreFestejado(evento.getNombreFestejado());
+        dto.setEdadFestejado(evento.getEdadFestejado());
         dto.setTematica(evento.getTematica());
         dto.setNotas(evento.getNotas());
         dto.setEstadoEvento(evento.getEstado());
@@ -61,6 +62,7 @@ public class EventoMapper {
         evento.setHoraFin(dto.getHoraFin());
         evento.setTurno(dto.getTurno());
         evento.setNombreFestejado(dto.getNombreFestejado());
+        evento.setEdadFestejado(dto.getEdadFestejado());
         evento.setTematica(dto.getTematica());
         evento.setNotas(dto.getNotas());
         return evento;
