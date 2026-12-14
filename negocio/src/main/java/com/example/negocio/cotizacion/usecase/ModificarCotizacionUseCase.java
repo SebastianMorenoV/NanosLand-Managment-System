@@ -9,6 +9,7 @@ import com.example.negocio.exception.CotizacionException;
 import com.example.negocio.logistica.usecase.GenerarLogisticaEventoUseCase;
 import com.example.negocio.precio.CalcularPrecioPaqueteUseCase;
 import com.example.negocio.precio.DescuentoEspecial;
+import com.example.negocio.precio.Dinero;
 import com.example.negocio.precio.PrecioPaquete;
 import com.mycompany.common.dtos.CotizacionDTO;
 import com.mycompany.common.dtos.MejoraServicioDTO;
@@ -231,15 +232,21 @@ public class ModificarCotizacionUseCase {
         DescuentoEspecial.guardarEn(existente, dto.getDescuentoEspecialMotivo(), dto.getDescuentoEspecialTipo(),
             dto.getDescuentoEspecialValor(), desglose.descuentoEspecial());
         
-        // Validación para cotizaciones Vigentes (que no baje del anticipo mínimo ni de lo ya abonado)
+        // El total nunca puede quedar por debajo de lo que el cliente ya pagó.
+        List<com.mycompany.persistencia.dominio.Pago> pagosExistentes = pagoRepository.findByCotizacionId(cotizacionId);
+        double anticipoExistente = pagosExistentes == null ? 0.0 : pagosExistentes.stream().mapToDouble(com.mycompany.persistencia.dominio.Pago::getCantidad).sum();
         if (existente.getEstado() == EstadoCotizacion.VIGENTE) {
-            List<com.mycompany.persistencia.dominio.Pago> pagosExistentes = pagoRepository.findByCotizacionId(cotizacionId);
-            double anticipoExistente = pagosExistentes == null ? 0.0 : pagosExistentes.stream().mapToDouble(com.mycompany.persistencia.dominio.Pago::getCantidad).sum();
-            
+            // Confirmada: tampoco puede bajar del anticipo mínimo.
             double minimoRequerido = Math.max(RegistrarAnticipoUseCase.anticipoMinimo(total), anticipoExistente);
             if (total < minimoRequerido) {
                 throw new CotizacionException(String.format("El nuevo total de la cotización ($%,.2f) no puede ser menor al monto ya abonado o requerido ($%,.2f).", total, minimoRequerido));
             }
+        } else if (anticipoExistente > 0 && Dinero.aCentavos(total) <= Dinero.aCentavos(anticipoExistente)) {
+            // Borrador con abonos: si el total queda igual o por debajo de lo abonado ya no
+            // hay saldo, no se admite otro abono y la cotización no se podría confirmar.
+            throw new CotizacionException(String.format("El nuevo total de la cotización ($%,.2f) debe ser mayor a lo que "
+                + "el cliente ya abonó ($%,.2f): si no, ya no se le podría cobrar el anticipo para confirmarla.",
+                total, anticipoExistente));
         }
         
         existente.setTotal(total);
