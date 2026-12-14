@@ -166,7 +166,7 @@ public class GenerarContratoUseCase {
 
             // DATOS DEL CLIENTE: en dos renglones, como en el contrato de papel
             document.add(titulo("DATOS DEL CLIENTE", subtitleFont, e));
-            String direccion = "______________________________";
+            String direccion = "";
             if (cliente != null && cliente.getDireccion() != null) {
                 String c = cliente.getDireccion().getCalle() != null ? cliente.getDireccion().getCalle() : "";
                 String col = cliente.getDireccion().getColonia() != null ? ", Col. " + cliente.getDireccion().getColonia() : "";
@@ -187,10 +187,12 @@ public class GenerarContratoUseCase {
             document.add(titulo("DATOS DEL EVENTO", subtitleFont, e));
             PdfPTable tableEvento = tablaDosColumnas(boldFont, e);
             String fechaStr = (evento != null && evento.getFecha() != null) ? evento.getFecha().format(fmt).toUpperCase() : "";
-            addPar(tableEvento, "FECHA:", fechaStr, boldFont, normalFont, e);
+            // Fecha y horario cada uno a todo lo ancho: una fecha larga ("MIÉRCOLES 30 DE
+            // SEPTIEMBRE DEL 2026") no cabe junto al horario sin partirse.
+            addFila(tableEvento, "FECHA:", fechaStr, boldFont, normalFont, e);
             String hrInicio = (evento != null && evento.getHoraInicio() != null) ? hora(evento.getHoraInicio()) : "________";
             String hrSalida = (evento != null && evento.getHoraFin() != null) ? hora(evento.getHoraFin()) : "________";
-            addPar(tableEvento, "HORARIO:", hrInicio + " a " + hrSalida, boldFont, normalFont, e);
+            addFila(tableEvento, "HORARIO:", hrInicio + " a " + hrSalida, boldFont, normalFont, e);
             addFila(tableEvento, "TIPO DE PAQUETE:", paquete != null ? descripcionPaquete : "", boldFont, normalFont, e);
             var precioPaquete = com.example.negocio.precio.CalcularPrecioPaqueteUseCase.pactado(cotizacion);
             if (paquete != null && precioPaquete.tieneDescuento()) {
@@ -474,13 +476,19 @@ public class GenerarContratoUseCase {
         return fuente.getCalculatedBaseFont(false).getWidthPoint(texto, fuente.getSize());
     }
 
-    /** Un par etiqueta-valor (media fila). */
+    /**
+     * Un par etiqueta-valor (media fila). Sin dato, una línea del ancho de la columna para
+     * escribirlo a mano (con guiones bajos se partía en dos renglones).
+     */
     private static void addPar(PdfPTable table, String label, String value, Font labelFont, Font valueFont, Escala e) {
         PdfPCell c1 = new PdfPCell(new Phrase(label, labelFont));
         c1.setBorder(com.lowagie.text.Rectangle.NO_BORDER);
         c1.setPadding(e.de(1.5f));
-        PdfPCell c2 = new PdfPCell(new Phrase(value != null ? value : "", valueFont));
-        c2.setBorder(com.lowagie.text.Rectangle.NO_BORDER);
+        boolean vacio = value == null || value.isBlank();
+        PdfPCell c2 = new PdfPCell(new Phrase(vacio ? " " : value, valueFont));
+        c2.setBorder(vacio ? com.lowagie.text.Rectangle.BOTTOM : com.lowagie.text.Rectangle.NO_BORDER);
+        c2.setBorderColor(java.awt.Color.BLACK);
+        c2.setBorderWidth(0.5f);
         c2.setPadding(e.de(1.5f));
         table.addCell(c1);
         table.addCell(c2);
