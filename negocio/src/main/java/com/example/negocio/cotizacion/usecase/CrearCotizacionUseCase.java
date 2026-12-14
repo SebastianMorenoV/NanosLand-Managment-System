@@ -43,6 +43,7 @@ import java.util.Set;
  *   y guardarlo como precio pactado.
  * - Guardar la copia de lo que incluye el paquete (nombre, descripción y servicios incluidos).
  * - Guardar las mejoras al paquete (servicios incluidos cambiados por otros, cobrando la diferencia).
+ * - Guardar la hora de llegada y las especificaciones de lo que incluye el paquete.
  * - Total = precio del paquete + servicios extra + mejoras − descuento especial.
  * - Asignar el estado inicial BORRADOR.
  * - Persistir la cotización.
@@ -176,6 +177,8 @@ public class CrearCotizacionUseCase {
         List<CotizacionMejora> mejoras = MejorasCotizacion.construir(
             dto.getMejoras(), cotizacion, servicioRepository, Set.of());
         cotizacion.setMejoras(mejoras);
+        // Hora de llegada y especificaciones de lo que incluye el paquete (y de la comida).
+        DatosPaqueteCotizacion.guardar(cotizacion, dto.getDatosPaquete());
 
         TotalCotizacion total = TotalCotizacion.de(precioPaquete, LineasExtraCotizacion.total(detallesEntidad),
             MejorasCotizacion.total(mejoras), dto.getDescuentoEspecialTipo(), dto.getDescuentoEspecialValor());

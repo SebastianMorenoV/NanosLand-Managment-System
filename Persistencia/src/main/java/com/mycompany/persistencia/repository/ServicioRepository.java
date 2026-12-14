@@ -20,4 +20,7 @@ public interface ServicioRepository extends JpaRepository<Servicio, Long>{
     List<Servicio> findByActivoTrueAndCategoriaOrderByNombreAsc(CategoriaServicio categoria);
 
     List<Servicio> findByActivoTrueAndCategoriaInOrderByNombreAsc(Collection<CategoriaServicio> categorias);
+
+    /** Servicios de antes del grupo del pedido (incluidos los dados de baja: siguen en eventos pasados). */
+    List<Servicio> findByGrupoPedidoIsNull();
 }

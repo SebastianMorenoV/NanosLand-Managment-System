@@ -7,6 +7,7 @@ import com.mycompany.persistencia.dominio.Cotizacion;
 import com.mycompany.persistencia.dominio.Evento;
 import com.mycompany.persistencia.dominio.LogisticaServicio;
 import com.mycompany.persistencia.enums.EstadoEvento;
+import com.mycompany.persistencia.enums.GrupoPedido;
 import com.mycompany.persistencia.repository.EventoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,13 +19,15 @@ import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Genera el reporte semanal de logística: para la semana (lunes a domingo) de una
- * fecha dada, qué se ocupa cada día, evento por evento, y el consolidado diario.
+ * Genera el «Pedido de la semana»: para la semana (lunes a domingo) de una fecha dada, lo que hay que
+ * pedir por grupo (comida, bollitos, payasitas...), día por día, como en el cuaderno de la encargada.
+ * Se arma con la logística de cada evento (lo del paquete y los extras, con su hora y lo que se pidió).
  *
  * Incluye los eventos confirmados, en curso y finalizados. Los finalizados entran
  * para que el reporte de la semana en curso no pierda los días que ya pasaron; los
@@ -91,6 +94,7 @@ public class GenerarReporteLogisticaSemanalUseCase {
             dia.setResumen(consolidar(dia.getEventos()));
             reporte.getDias().add(dia);
         }
+        reporte.setGrupos(armarPedido(reporte.getDias()));
         reporte.setTotalEventos(eventos.size());
         reporte.setTotalServicios(totalServicios);
         return reporte;
@@ -132,6 +136,7 @@ public class GenerarReporteLogisticaSemanalUseCase {
                 ReporteLogisticaSemanalDTO.Servicio s = new ReporteLogisticaSemanalDTO.Servicio();
                 Long idServicio = registro.getServicio() != null ? registro.getServicio().getId() : null;
                 s.setNombre(registro.getServicio() != null ? registro.getServicio().getNombre() : "Servicio");
+                s.setGrupo(registro.getServicio() != null ? registro.getServicio().grupoDelPedido() : GrupoPedido.OTROS);
                 // Cada registro lleva su cantidad (lo del paquete y cada extra van aparte). Los de
                 // antes de separarlos no la tienen: eran el total del servicio.
                 GenerarLogisticaEventoUseCase.Contratado c = idServicio != null ? contratados.get(idServicio) : null;
@@ -152,12 +157,13 @@ public class GenerarReporteLogisticaSemanalUseCase {
             for (GenerarLogisticaEventoUseCase.Parte parte : generarLogisticaEventoUseCase.partesContratadas(cotizacion)) {
                 ReporteLogisticaSemanalDTO.Servicio s = new ReporteLogisticaSemanalDTO.Servicio();
                 s.setNombre(parte.servicio().getNombre());
+                s.setGrupo(parte.servicio().grupoDelPedido());
                 s.setCantidad(Math.max(1, parte.cantidad()));
                 s.setExtra(parte.origen() == com.mycompany.persistencia.enums.OrigenLogistica.EXTRA);
+                s.setHora(parte.hora());
+                s.setEspecificaciones(parte.especificaciones());
                 if (parte.detalle() != null) {
-                    s.setHora(parte.detalle().getHoraSugerida());
                     s.setUbicacion(parte.detalle().getUbicacionMontaje());
-                    s.setEspecificaciones(parte.detalle().getEspecificacionesCliente());
                     s.setDesglose(parte.detalle().getDesgloseOpciones());
                 }
                 servicios.add(s);
@@ -169,6 +175,76 @@ public class GenerarReporteLogisticaSemanalUseCase {
             .thenComparing(s -> s.getNombre() == null ? "" : s.getNombre(), String.CASE_INSENSITIVE_ORDER));
         dto.setServicios(servicios);
         return dto;
+    }
+
+    /**
+     * Reparte lo de todos los eventos en los grupos del pedido, en el orden del cuaderno; dentro de
+     * cada grupo, día por día y por hora. Lo que no se le pide a nadie no aparece, ni los grupos vacíos.
+     */
+    static List<ReporteLogisticaSemanalDTO.GrupoSemana> armarPedido(List<ReporteLogisticaSemanalDTO.Dia> dias) {
+        Map<GrupoPedido, ReporteLogisticaSemanalDTO.GrupoSemana> porGrupo = new EnumMap<>(GrupoPedido.class);
+        for (int i = 0; i < dias.size(); i++) {
+            ReporteLogisticaSemanalDTO.Dia dia = dias.get(i);
+            for (ReporteLogisticaSemanalDTO.EventoLogistica evento : dia.getEventos()) {
+                for (ReporteLogisticaSemanalDTO.Servicio s : evento.getServicios()) {
+                    GrupoPedido grupo = s.getGrupo() != null ? s.getGrupo() : GrupoPedido.OTROS;
+                    if (grupo == GrupoPedido.NO_SE_PIDE) continue;
+                    ReporteLogisticaSemanalDTO.GrupoSemana semana = porGrupo.computeIfAbsent(grupo, g -> grupoVacio(g, dias));
+                    semana.getDias().get(i).getEntradas().add(entrada(s, evento, grupo));
+                }
+            }
+        }
+        Comparator<ReporteLogisticaSemanalDTO.EntradaPedido> porHora = Comparator
+            .comparing((ReporteLogisticaSemanalDTO.EntradaPedido e) -> e.getHora() == null ? LocalTime.MAX : e.getHora())
+            .thenComparing(e -> e.getTurno() == null ? Integer.MAX_VALUE : e.getTurno().ordinal())
+            .thenComparing(e -> e.getNombre() == null ? "" : e.getNombre(), String.CASE_INSENSITIVE_ORDER);
+        for (ReporteLogisticaSemanalDTO.GrupoSemana semana : porGrupo.values()) {
+            for (ReporteLogisticaSemanalDTO.DiaPedido dia : semana.getDias()) {
+                dia.getEntradas().sort(porHora);
+            }
+        }
+        // EnumMap recorre los grupos en el orden en que están declarados: el del cuaderno.
+        return new ArrayList<>(porGrupo.values());
+    }
+
+    private static ReporteLogisticaSemanalDTO.GrupoSemana grupoVacio(GrupoPedido grupo,
+                                                                    List<ReporteLogisticaSemanalDTO.Dia> dias) {
+        ReporteLogisticaSemanalDTO.GrupoSemana semana = new ReporteLogisticaSemanalDTO.GrupoSemana();
+        semana.setGrupo(grupo);
+        for (ReporteLogisticaSemanalDTO.Dia dia : dias) {
+            ReporteLogisticaSemanalDTO.DiaPedido diaPedido = new ReporteLogisticaSemanalDTO.DiaPedido();
+            diaPedido.setFecha(dia.getFecha());
+            semana.getDias().add(diaPedido);
+        }
+        return semana;
+    }
+
+    private static ReporteLogisticaSemanalDTO.EntradaPedido entrada(ReporteLogisticaSemanalDTO.Servicio s,
+                                                                   ReporteLogisticaSemanalDTO.EventoLogistica evento,
+                                                                   GrupoPedido grupo) {
+        ReporteLogisticaSemanalDTO.EntradaPedido entrada = new ReporteLogisticaSemanalDTO.EntradaPedido();
+        entrada.setHora(s.getHora());
+        entrada.setTurno(evento.getTurno());
+        entrada.setCantidad(s.getCantidad());
+        entrada.setNombre(s.getNombre());
+        entrada.setExtra(s.isExtra());
+        entrada.setEvento(evento.getDescripcion());
+        List<String> detalle = new ArrayList<>();
+        // La decoración se pide con la temática y el nombre del festejado.
+        if (grupo == GrupoPedido.DECORACION) {
+            agregar(detalle, evento.getTematica());
+            agregar(detalle, evento.getFestejado());
+        }
+        agregar(detalle, s.getEspecificaciones());
+        agregar(detalle, s.getDesglose());
+        entrada.setDetalle(detalle.isEmpty() ? null : String.join(" · ", detalle));
+        return entrada;
+    }
+
+    private static void agregar(List<String> partes, String valor) {
+        if (valor != null && !valor.isBlank()) {
+            partes.add(valor.trim());
+        }
     }
 
     /** La bitácora guarda "Cantidad: N" al inicio de las especificaciones; aquí va en su propia columna. */

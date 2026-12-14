@@ -67,8 +67,10 @@ public class LogisticaServicio {
     private Integer cantidad;
 
     /**
-     * Solo de un extra: sus datos tal como estaban en la cotización (servicio, hora, especificaciones,
+     * De un extra: sus datos tal como estaban en la cotización (servicio, hora, especificaciones,
      * desglose y ubicación). Así se reconoce el extra aunque aquí se editen esos datos.
+     * De lo del paquete: la hora y las especificaciones que ya tomó de la cotización (nulo si no
+     * tiene), para pasar solo lo que cambie ahí.
      */
     @Column(name = "clave_extra", length = 1500)
     private String claveExtra;

@@ -12,6 +12,8 @@ import com.mycompany.common.dtos.ServicioDTO;
 import com.mycompany.persistencia.dominio.Cotizacion;
 import com.mycompany.persistencia.dominio.CotizacionMejora;
 import com.mycompany.persistencia.dominio.CotizacionServicioIncluido;
+import com.mycompany.persistencia.dominio.CotizacionDatosPaquete;
+import com.mycompany.common.dtos.DatosServicioPaqueteDTO;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -102,6 +104,14 @@ public class CotizacionMapper {
             }
         }
         dto.setMejoras(mejoras);
+        List<DatosServicioPaqueteDTO> datos = new ArrayList<>();
+        if (cotizacion.getDatosPaquete() != null) {
+            for (CotizacionDatosPaquete d : cotizacion.getDatosPaquete()) {
+                if (d == null) continue;
+                datos.add(new DatosServicioPaqueteDTO(d.getServicioId(), d.getHoraLlegada(), d.getEspecificaciones()));
+            }
+        }
+        dto.setDatosPaquete(datos);
         return dto;
     }
 

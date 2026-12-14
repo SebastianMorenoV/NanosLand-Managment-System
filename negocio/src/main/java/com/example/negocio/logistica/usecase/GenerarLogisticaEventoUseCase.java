@@ -1,5 +1,6 @@
 package com.example.negocio.logistica.usecase;
 
+import com.example.negocio.cotizacion.usecase.DatosPaqueteCotizacion;
 import com.example.negocio.cotizacion.usecase.PaqueteCotizado;
 import com.mycompany.persistencia.dominio.Cotizacion;
 import com.mycompany.persistencia.dominio.DetalleCotizacion;
@@ -45,10 +46,20 @@ public class GenerarLogisticaEventoUseCase {
      * Una parte de lo contratado que lleva su propio registro de logística: un servicio del paquete,
      * o un extra (los renglones de extras del mismo servicio y con los mismos datos van juntos).
      *
-     * @param detalle solo de un extra: el renglón de la cotización con sus datos
-     * @param clave   solo de un extra: sus datos, para reconocer su registro
+     * @param detalle          solo de un extra: el renglón de la cotización con sus datos
+     * @param clave            solo de un extra: sus datos, para reconocer su registro
+     * @param hora             hora de llegada: la del extra, o la capturada para el servicio del paquete
+     * @param especificaciones las del extra, o las capturadas para el servicio del paquete
      */
-    public record Parte(OrigenLogistica origen, Servicio servicio, int cantidad, DetalleCotizacion detalle, String clave) {
+    public record Parte(OrigenLogistica origen, Servicio servicio, int cantidad, DetalleCotizacion detalle, String clave,
+                        LocalTime hora, String especificaciones) {
+
+        /** Parte sin datos propios, o un extra (sus datos son los de su renglón). */
+        public Parte(OrigenLogistica origen, Servicio servicio, int cantidad, DetalleCotizacion detalle, String clave) {
+            this(origen, servicio, cantidad, detalle, clave,
+                detalle != null ? detalle.getHoraSugerida() : null,
+                detalle != null ? detalle.getEspecificacionesCliente() : null);
+        }
     }
 
     /** Separa los datos de un extra dentro de su clave. */
@@ -98,7 +109,11 @@ public class GenerarLogisticaEventoUseCase {
                 pendientes.add(parte);
             } else {
                 usados.add(registro);
-                actualizarCantidad(registro, parte.cantidad());
+                if (parte.origen() == OrigenLogistica.PAQUETE) {
+                    actualizarDesdePaquete(registro, parte);
+                } else {
+                    actualizarCantidad(registro, parte.cantidad());
+                }
             }
         }
 
@@ -180,21 +195,30 @@ public class GenerarLogisticaEventoUseCase {
     public List<Parte> partesContratadas(Cotizacion cotizacion) {
         Map<Long, Servicio> serviciosPaquete = new LinkedHashMap<>();
         Map<Long, Integer> cantidadesPaquete = new LinkedHashMap<>();
+        // Hora y especificaciones capturadas en la cotización (la mejora toma las del que reemplaza).
+        Map<Long, DatosPaqueteCotizacion.Datos> datosPaquete = new LinkedHashMap<>();
         for (PaqueteCotizado.Incluido incluido : PaqueteCotizado.serviciosAEntregar(cotizacion)) {
             if (incluido.servicio() == null) continue;
             serviciosPaquete.put(incluido.servicio().getId(), incluido.servicio());
             cantidadesPaquete.merge(incluido.servicio().getId(), Math.max(1, incluido.cantidad()), Integer::sum);
+            DatosPaqueteCotizacion.Datos datos = DatosPaqueteCotizacion.de(cotizacion, incluido.servicioDelPaquete());
+            if (!datos.vacio()) datosPaquete.putIfAbsent(incluido.servicio().getId(), datos);
         }
         if (cotizacion.getComida() != null) {
             Servicio comida = cotizacion.getComida();
             serviciosPaquete.put(comida.getId(), comida);
             cantidadesPaquete.merge(comida.getId(),
                 Math.max(1, cotizacion.getPersonas() != null ? cotizacion.getPersonas() : 0), Integer::sum);
+            DatosPaqueteCotizacion.Datos datos = DatosPaqueteCotizacion.de(cotizacion, comida.getId());
+            if (!datos.vacio()) datosPaquete.putIfAbsent(comida.getId(), datos);
         }
 
         List<Parte> partes = new ArrayList<>();
-        serviciosPaquete.forEach((id, servicio) ->
-            partes.add(new Parte(OrigenLogistica.PAQUETE, servicio, cantidadesPaquete.get(id), null, null)));
+        serviciosPaquete.forEach((id, servicio) -> {
+            DatosPaqueteCotizacion.Datos datos = datosPaquete.getOrDefault(id, DatosPaqueteCotizacion.Datos.VACIO);
+            partes.add(new Parte(OrigenLogistica.PAQUETE, servicio, cantidadesPaquete.get(id), null, null,
+                datos.hora(), datos.especificaciones()));
+        });
 
         Map<String, DetalleCotizacion> extras = new LinkedHashMap<>();
         Map<String, Integer> cantidadesExtra = new LinkedHashMap<>();
@@ -233,15 +257,13 @@ public class GenerarLogisticaEventoUseCase {
         registro.setServicio(parte.servicio());
         registro.setEstado(EstadoLogistica.POR_CONTACTAR);
         registro.setOrigen(parte.origen());
-        registro.setClaveExtra(parte.clave());
-        String especificaciones = null;
+        registro.setClaveExtra(parte.origen() == OrigenLogistica.PAQUETE ? claveDatosPaquete(parte) : parte.clave());
+        registro.setHoraRequerida(parte.hora());
         if (parte.detalle() != null) {
-            registro.setHoraRequerida(parte.detalle().getHoraSugerida());
             registro.setDesgloseOpciones(parte.detalle().getDesgloseOpciones());
             registro.setUbicacionMontaje(parte.detalle().getUbicacionMontaje());
-            especificaciones = parte.detalle().getEspecificacionesCliente();
         }
-        registro.setEspecificaciones(especificaciones);
+        registro.setEspecificaciones(parte.especificaciones());
         actualizarCantidad(registro, parte.cantidad());
         return registro;
     }
@@ -250,6 +272,33 @@ public class GenerarLogisticaEventoUseCase {
     private static void actualizarCantidad(LogisticaServicio registro, int cantidad) {
         registro.setCantidad(cantidad);
         registro.setEspecificaciones(conCantidad(registro.getEspecificaciones(), cantidad));
+    }
+
+    /**
+     * Lo del paquete toma de la cotización su hora y especificaciones (se capturan ahí, como las de
+     * los extras), pero solo las que cambiaron desde la última vez: lo que se haya escrito en el
+     * registro se conserva mientras en la cotización no cambie. En {@code claveExtra} guarda los
+     * datos de la cotización que ya tomó (nulo si nunca tuvo).
+     */
+    private static void actualizarDesdePaquete(LogisticaServicio registro, Parte parte) {
+        String[] antes = registro.getClaveExtra() == null ? new String[] {"", ""}
+            : registro.getClaveExtra().split(SEPARADOR, -1);
+        String ahora = claveDatosPaquete(parte);
+        String[] valores = ahora == null ? new String[] {"", ""} : ahora.split(SEPARADOR, -1);
+        if (antes.length == 2) {
+            if (!antes[0].equals(valores[0])) registro.setHoraRequerida(parte.hora());
+            if (!antes[1].equals(valores[1])) registro.setEspecificaciones(parte.especificaciones());
+        }
+        registro.setClaveExtra(ahora);
+        actualizarCantidad(registro, parte.cantidad());
+    }
+
+    /** Hora y especificaciones de lo del paquete, como se toman de la cotización; null si no tiene. */
+    private static String claveDatosPaquete(Parte parte) {
+        if (parte.hora() == null && texto(parte.especificaciones()).isEmpty()) {
+            return null;
+        }
+        return String.join(SEPARADOR, parte.hora() == null ? "" : parte.hora().toString(), texto(parte.especificaciones()));
     }
 
     /** Pasa al registro solo los datos del extra que cambiaron en la cotización. */
@@ -306,6 +355,7 @@ public class GenerarLogisticaEventoUseCase {
             Parte asignada = extraConSusDatos != null ? extraConSusDatos : delPaquete != null ? delPaquete : extra;
             if (asignada != null) {
                 registro.setOrigen(asignada.origen());
+                // Lo del paquete aún no ha tomado datos de la cotización: los toma al sincronizar.
                 registro.setClaveExtra(asignada.clave());
             }
         }

@@ -5,6 +5,7 @@ import com.mycompany.common.dtos.ServicioDTO;
 import com.mycompany.common.mapper.ServicioMapper;
 import com.mycompany.persistencia.dominio.Servicio;
 import com.mycompany.persistencia.enums.CategoriaServicio;
+import com.mycompany.persistencia.enums.GrupoPedido;
 import com.mycompany.persistencia.repository.PaquetePrecioRepository;
 import com.mycompany.persistencia.repository.PaqueteServicioRepository;
 import com.mycompany.persistencia.repository.ServicioRepository;
@@ -32,12 +33,20 @@ public class GestionarServicioUseCase {
 
     @Transactional
     public ServicioDTO crearServicio(String nombre, double precio, String descripcion, CategoriaServicio categoria) {
+        return crearServicio(nombre, precio, descripcion, categoria, null);
+    }
+
+    /** @param grupo parte del «Pedido de la semana»; null: el que se propone por su nombre. */
+    @Transactional
+    public ServicioDTO crearServicio(String nombre, double precio, String descripcion, CategoriaServicio categoria,
+                                     GrupoPedido grupo) {
         CategoriaServicio cat = categoria != null ? categoria : CategoriaServicio.EXTRA;
         validar(nombre, precio);
 
         Servicio entidad = new Servicio();
         entidad.setNombre(nombre.trim());
         entidad.setCategoria(cat);
+        entidad.setGrupoPedido(GrupoPedido.de(grupo, entidad.getNombre(), cat));
         entidad.setPrecio(precioSegunCategoria(precio, cat));
         entidad.setDescripcion(descripcion != null && !descripcion.isBlank() ? descripcion.trim() : "Sin descripción");
         entidad.setActivo(true);
@@ -47,6 +56,13 @@ public class GestionarServicioUseCase {
 
     @Transactional
     public ServicioDTO actualizarServicio(Long id, String nombre, double precio, String descripcion, CategoriaServicio categoria) {
+        return actualizarServicio(id, nombre, precio, descripcion, categoria, null);
+    }
+
+    /** @param grupo parte del «Pedido de la semana»; null: conserva el que tiene. */
+    @Transactional
+    public ServicioDTO actualizarServicio(Long id, String nombre, double precio, String descripcion, CategoriaServicio categoria,
+                                          GrupoPedido grupo) {
         validar(nombre, precio);
         Servicio entidad = obtenerActivo(id);
         CategoriaServicio nueva = categoria != null ? categoria : entidad.getCategoria();
@@ -54,6 +70,7 @@ public class GestionarServicioUseCase {
 
         entidad.setNombre(nombre.trim());
         entidad.setCategoria(nueva);
+        entidad.setGrupoPedido(grupo != null ? grupo : entidad.grupoDelPedido());
         entidad.setPrecio(precioSegunCategoria(precio, nueva));
         entidad.setDescripcion(descripcion != null && !descripcion.isBlank() ? descripcion.trim() : "Sin descripción");
         entidad = servicioRepository.save(entidad);

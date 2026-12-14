@@ -26,8 +26,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 
 /**
- * Ventana de logística de la semana: una lista sencilla de qué hay que preparar
- * cada día, pensada para quien no está acostumbrado a usar sistemas.
+ * Ventana del «Pedido de la semana»: lo que hay que pedir por grupo (comida, bollitos, payasitas...)
+ * y día por día, como en el cuaderno de la encargada.
  */
 @Controller
 @RequiredArgsConstructor
@@ -73,7 +73,7 @@ public class ReporteLogisticaSemanalController {
             reporte = nuevo;
         } catch (Exception e) {
             e.printStackTrace();
-            RegistroErrores.avisar("No se pudo cargar la logística de la semana", e);
+            RegistroErrores.avisar("No se pudo cargar el pedido de la semana", e);
             return;
         }
         lblSemana.setText(reporte.getRango());
@@ -85,109 +85,74 @@ public class ReporteLogisticaSemanalController {
         btnEstaSemana.setManaged(!esEstaSemana);
 
         contenido.getChildren().clear();
-        for (ReporteLogisticaSemanalDTO.Dia dia : reporte.getDias()) {
-            contenido.getChildren().add(tarjetaDia(dia));
+        if (reporte.getGrupos().isEmpty()) {
+            Label vacio = new Label("No hay nada que pedir esta semana: no hay eventos confirmados.");
+            vacio.getStyleClass().add("pedido-vacio");
+            vacio.setWrapText(true);
+            contenido.getChildren().add(vacio);
+            return;
+        }
+        for (ReporteLogisticaSemanalDTO.GrupoSemana grupo : reporte.getGrupos()) {
+            contenido.getChildren().add(tarjetaGrupo(grupo));
         }
     }
 
-    private VBox tarjetaDia(ReporteLogisticaSemanalDTO.Dia dia) {
-        boolean sinEventos = dia.getEventos().isEmpty();
-        boolean esHoy = dia.getFecha().equals(LocalDate.now());
-        String colorTexto = sinEventos ? "#7f8c8d" : "white";
-        String colorFondo = esHoy ? "#1a82b8" : sinEventos ? "#ecf0f1" : "#2c3e50";
-        if (esHoy) {
-            colorTexto = "white";
-        }
-
-        String nombreDia = dia.getNombre();
-        Label lblDia = new Label(esHoy
-                ? "Hoy, " + nombreDia.substring(0, 1).toLowerCase() + nombreDia.substring(1)
-                : nombreDia);
-        lblDia.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " + colorTexto + ";");
-        int n = dia.getEventos().size();
-        Label lblCuenta = new Label(sinEventos ? "Sin eventos" : n + (n == 1 ? " evento" : " eventos"));
-        lblCuenta.setStyle("-fx-font-size: 13px; -fx-text-fill: " + colorTexto + ";");
+    /**
+     * Un grupo del pedido como la hoja del cuaderno: su encabezado lleva la semana, para que una
+     * captura de solo esta parte se entienda sola, y abajo los siete días con lo que se pide.
+     */
+    private VBox tarjetaGrupo(ReporteLogisticaSemanalDTO.GrupoSemana grupo) {
+        Label lblGrupo = new Label(grupo.getNombre());
+        lblGrupo.getStyleClass().add("pedido-grupo-nombre");
+        lblGrupo.setMinWidth(Region.USE_PREF_SIZE);
+        Label lblSemana = new Label(reporte.getTitulo());
+        lblSemana.getStyleClass().add("pedido-grupo-semana");
         Region espacio = new Region();
         HBox.setHgrow(espacio, Priority.ALWAYS);
-        HBox barra = new HBox(lblDia, espacio, lblCuenta);
-        barra.setAlignment(Pos.CENTER_LEFT);
-        barra.setPadding(new Insets(9, 14, 9, 14));
-        barra.setStyle("-fx-background-color: " + colorFondo + "; -fx-background-radius: 8;");
+        HBox encabezado = new HBox(12, lblGrupo, espacio, lblSemana);
+        encabezado.setAlignment(Pos.CENTER_LEFT);
+        encabezado.getStyleClass().add("pedido-grupo-encabezado");
 
-        VBox tarjeta = new VBox(barra);
-        if (sinEventos) {
-            return tarjeta;
-        }
+        VBox tarjeta = new VBox(encabezado);
+        tarjeta.getStyleClass().add("pedido-grupo");
+        LocalDate hoy = LocalDate.now();
+        for (ReporteLogisticaSemanalDTO.DiaPedido dia : grupo.getDias()) {
+            Label lblDia = new Label(dia.getEtiqueta());
+            lblDia.getStyleClass().add("pedido-dia");
+            if (dia.getFecha().equals(hoy)) lblDia.getStyleClass().add("pedido-dia-hoy");
+            lblDia.setMinWidth(64);
+            lblDia.setPrefWidth(64);
 
-        VBox cuerpo = new VBox(14);
-        cuerpo.setPadding(new Insets(12, 14, 14, 14));
-        // Con un solo evento el total repetiría la misma lista.
-        if (n > 1) {
-            Label total = new Label("Total del día: " + dia.getResumenTexto());
-            total.setWrapText(true);
-            total.setStyle("-fx-background-color: #ebf5fb; -fx-text-fill: #1a82b8; -fx-font-weight: bold;"
-                    + " -fx-font-size: 13px; -fx-padding: 7 10 7 10; -fx-background-radius: 6;");
-            total.setMaxWidth(Double.MAX_VALUE);
-            cuerpo.getChildren().add(total);
+            VBox entradas = new VBox(3);
+            HBox.setHgrow(entradas, Priority.ALWAYS);
+            if (dia.getEntradas().isEmpty()) {
+                Label nada = new Label("—");
+                nada.getStyleClass().add("pedido-nada");
+                entradas.getChildren().add(nada);
+            }
+            for (ReporteLogisticaSemanalDTO.EntradaPedido entrada : dia.getEntradas()) {
+                entradas.getChildren().add(filaEntrada(entrada));
+            }
+            HBox fila = new HBox(10, lblDia, entradas);
+            fila.setAlignment(Pos.TOP_LEFT);
+            fila.getStyleClass().add("pedido-fila");
+            tarjeta.getChildren().add(fila);
         }
-        for (ReporteLogisticaSemanalDTO.EventoLogistica evento : dia.getEventos()) {
-            cuerpo.getChildren().add(bloqueEvento(evento));
-        }
-        tarjeta.getChildren().add(cuerpo);
-        tarjeta.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
         return tarjeta;
     }
 
-    private VBox bloqueEvento(ReporteLogisticaSemanalDTO.EventoLogistica evento) {
-        Label horario = new Label(evento.getHorario());
-        horario.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #1a82b8;");
-        Label descripcion = new Label(evento.getDescripcion());
-        descripcion.setWrapText(true);
-        descripcion.setStyle("-fx-font-size: 13px; -fx-text-fill: #2c3e50;");
-
-        VBox bloque = new VBox(4, horario, descripcion);
-        if (evento.getNotas() != null && !evento.getNotas().isBlank()) {
-            Label notas = new Label("Importante: " + evento.getNotas().trim());
-            notas.setWrapText(true);
-            notas.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #c0392b;");
-            bloque.getChildren().add(notas);
-        }
-
-        VBox lista = new VBox(6);
-        lista.setPadding(new Insets(6, 0, 0, 0));
-        if (evento.getServicios().isEmpty()) {
-            Label sin = new Label("No tiene servicios registrados.");
-            sin.setStyle("-fx-text-fill: #95a5a6; -fx-font-size: 13px;");
-            lista.getChildren().add(sin);
-        }
-        for (ReporteLogisticaSemanalDTO.Servicio s : evento.getServicios()) {
-            lista.getChildren().add(filaServicio(s));
-        }
-        bloque.getChildren().add(lista);
-        return bloque;
-    }
-
-    private HBox filaServicio(ReporteLogisticaSemanalDTO.Servicio s) {
-        Label casilla = new Label(s.isListo() ? "✓" : "");
-        casilla.setAlignment(Pos.CENTER);
-        casilla.setMinSize(20, 20);
-        casilla.setMaxSize(20, 20);
-        casilla.setStyle(s.isListo()
-                ? "-fx-background-color: #27ae60; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 4;"
-                : "-fx-border-color: #95a5a6; -fx-border-radius: 4; -fx-background-radius: 4;");
-
-        Label nombre = new Label(s.getCantidad() + "  " + s.getEtiqueta());
-        nombre.setMinWidth(Region.USE_PREF_SIZE);
-        nombre.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
-
-        HBox fila = new HBox(10, casilla, nombre);
-        fila.setAlignment(Pos.CENTER_LEFT);
-        if (!s.getDetalle().isEmpty()) {
-            Label detalle = new Label(s.getDetalle());
-            detalle.setWrapText(true);
-            detalle.setStyle("-fx-font-size: 13px; -fx-text-fill: #7f8c8d;");
-            HBox.setHgrow(detalle, Priority.ALWAYS);
-            fila.getChildren().add(detalle);
+    private HBox filaEntrada(ReporteLogisticaSemanalDTO.EntradaPedido entrada) {
+        Label hora = new Label(entrada.getHoraTexto());
+        hora.getStyleClass().add(entrada.isSinHora() ? "pedido-sin-hora" : "pedido-hora");
+        hora.setMinWidth(70);
+        Label texto = new Label(entrada.getTexto() + (entrada.isExtra() ? "  (extra)" : ""));
+        texto.getStyleClass().add("pedido-texto");
+        texto.setWrapText(true);
+        HBox.setHgrow(texto, Priority.ALWAYS);
+        HBox fila = new HBox(6, hora, texto);
+        fila.setAlignment(Pos.TOP_LEFT);
+        if (entrada.getEvento() != null) {
+            javafx.scene.control.Tooltip.install(fila, new javafx.scene.control.Tooltip(entrada.getEvento()));
         }
         return fila;
     }
@@ -198,9 +163,9 @@ public class ReporteLogisticaSemanalController {
             return;
         }
         FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Guardar logística de la semana");
+        fileChooser.setTitle("Guardar el pedido de la semana");
         fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Archivos PDF (*.pdf)", "*.pdf"));
-        fileChooser.setInitialFileName("Logistica_semana_" + reporte.getInicio() + ".pdf");
+        fileChooser.setInitialFileName("Pedido_semana_" + reporte.getInicio() + ".pdf");
         com.mycompany.presentacion.utils.DialogoGuardarPdf.abrirEnDocumentos(fileChooser);
 
         File archivo = fileChooser.showSaveDialog(btnExportar.getScene().getWindow());
@@ -230,7 +195,7 @@ public class ReporteLogisticaSemanalController {
 
     private void mostrarAviso(Alert.AlertType tipo, String mensaje) {
         Alert alert = new Alert(tipo);
-        alert.setTitle("Logística de la semana");
+        alert.setTitle("Pedido de la semana");
         alert.setHeaderText(null);
         alert.setContentText(mensaje);
         alert.showAndWait();

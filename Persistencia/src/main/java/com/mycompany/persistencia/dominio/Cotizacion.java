@@ -113,6 +113,11 @@ public class Cotizacion {
     @OneToMany(mappedBy = "cotizacion", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CotizacionServicioIncluido> serviciosIncluidos = new ArrayList<>();
 
+    /** Hora de llegada y especificaciones de lo que incluye el paquete (y de la comida). */
+    @ToString.Exclude
+    @OneToMany(mappedBy = "cotizacion", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<CotizacionDatosPaquete> datosPaquete = new ArrayList<>();
+
     /** Indica si la cotización ya guarda su copia del paquete. */
     public boolean tieneCopiaDelPaquete() {
         return paqueteNombre != null;

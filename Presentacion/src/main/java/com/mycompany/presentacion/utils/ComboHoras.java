@@ -32,6 +32,36 @@ public final class ComboHoras {
         configurar(combo, horas, "Hora de fin...", true);
     }
 
+    /**
+     * Hora de llegada de un servicio: de 6:00 am a 11:30 pm, y al inicio «Sin hora» para quitarla.
+     */
+    public static void configurarLlegada(ComboBox<LocalTime> combo) {
+        List<LocalTime> horas = new ArrayList<>();
+        horas.add(null);
+        for (LocalTime hora : horasDelDia()) {
+            if (hora.getHour() >= 6) horas.add(hora);
+        }
+        combo.setItems(FXCollections.observableArrayList(horas));
+        combo.setPromptText("Sin hora");
+        combo.setVisibleRowCount(8);
+        combo.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(LocalTime hora) {
+                return hora == null ? "Sin hora" : texto(hora);
+            }
+
+            @Override
+            public LocalTime fromString(String texto) {
+                return null;
+            }
+        });
+    }
+
+    /** La hora como se muestra en pantalla: «4:30 pm». */
+    public static String texto(LocalTime hora) {
+        return ReporteLogisticaSemanalDTO.horaTexto(hora);
+    }
+
     private static List<LocalTime> horasDelDia() {
         List<LocalTime> horas = new ArrayList<>();
         for (int minuto = 0; minuto < 24 * 60; minuto += MINUTOS_ENTRE_OPCIONES) {

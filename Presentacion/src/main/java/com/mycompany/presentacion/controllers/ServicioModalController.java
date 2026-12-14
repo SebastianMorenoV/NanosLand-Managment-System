@@ -4,6 +4,7 @@ import com.example.negocio.catalogo.usecase.GestionarServicioUseCase;
 import com.example.negocio.exception.CotizacionException;
 import com.mycompany.common.dtos.ServicioDTO;
 import com.mycompany.persistencia.enums.CategoriaServicio;
+import com.mycompany.persistencia.enums.GrupoPedido;
 import java.util.Locale;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -27,6 +28,11 @@ public class ServicioModalController {
     @FXML private TextField txtPrecio;
     @FXML private Label lblAyudaCategoria;
     @FXML private TextArea txtDescripcion;
+    @FXML private ComboBox<GrupoPedido> cmbGrupoPedido;
+
+    /** Mientras no se elija a mano, el grupo sigue al nombre que se escribe. */
+    private boolean grupoElegido = false;
+    private boolean proponiendoGrupo = false;
 
     private ServicioDTO servicioAEditar;
 
@@ -58,6 +64,26 @@ public class ServicioModalController {
         });
         cmbCategoria.valueProperty().addListener((obs, anterior, nueva) -> aplicarCategoria(nueva));
         cmbCategoria.setValue(CategoriaServicio.EXTRA);
+
+        grupoElegido = false;
+        cmbGrupoPedido.getItems().setAll(GrupoPedido.values());
+        cmbGrupoPedido.setConverter(new StringConverter<>() {
+            @Override public String toString(GrupoPedido g) { return g == null ? "" : g.getEtiqueta(); }
+            @Override public GrupoPedido fromString(String s) { return null; }
+        });
+        cmbGrupoPedido.valueProperty().addListener((obs, anterior, nuevo) -> {
+            if (!proponiendoGrupo) grupoElegido = true;
+        });
+        txtNombre.textProperty().addListener((obs, anterior, nuevo) -> proponerGrupo());
+        proponerGrupo();
+    }
+
+    /** Propone el grupo del pedido según el nombre y la categoría, si no se eligió a mano. */
+    private void proponerGrupo() {
+        if (grupoElegido || cmbGrupoPedido == null) return;
+        proponiendoGrupo = true;
+        cmbGrupoPedido.setValue(GrupoPedido.proponer(txtNombre.getText(), cmbCategoria.getValue()));
+        proponiendoGrupo = false;
     }
 
     public void setServicioAEditar(ServicioDTO servicio) {
@@ -67,10 +93,16 @@ public class ServicioModalController {
         txtPrecio.setText(String.format(Locale.ROOT, "%.2f", servicio.getPrecio()));
         txtDescripcion.setText(servicio.getDescripcion() != null ? servicio.getDescripcion() : "");
         cmbCategoria.setValue(servicio.getCategoria() != null ? servicio.getCategoria() : CategoriaServicio.EXTRA);
+        // Un servicio que ya existe conserva su grupo aunque se le cambie el nombre.
+        proponiendoGrupo = true;
+        cmbGrupoPedido.setValue(GrupoPedido.de(servicio.getGrupoPedido(), servicio.getNombre(), servicio.getCategoria()));
+        proponiendoGrupo = false;
+        grupoElegido = true;
     }
 
     /** Las comidas no tienen precio propio: lo pone la tabla de precios de cada paquete. */
     private void aplicarCategoria(CategoriaServicio categoria) {
+        proponerGrupo();
         boolean comida = categoria == CategoriaServicio.COMIDA;
         txtPrecio.setDisable(comida);
         if (comida) txtPrecio.setText("0");
@@ -87,6 +119,7 @@ public class ServicioModalController {
         String precioStr = txtPrecio.getText().trim();
         String descripcion = txtDescripcion.getText().trim();
         CategoriaServicio categoria = cmbCategoria.getValue();
+        GrupoPedido grupo = cmbGrupoPedido.getValue();
 
         if (nombre.isEmpty()) {
             mostrarError("El nombre del servicio es obligatorio.");
@@ -113,10 +146,10 @@ public class ServicioModalController {
         try {
             if (servicioAEditar == null) {
                 // Modo crear
-                gestionarServicioUseCase.crearServicio(nombre, precio, descripcion, categoria);
+                gestionarServicioUseCase.crearServicio(nombre, precio, descripcion, categoria, grupo);
             } else {
                 // Modo editar
-                gestionarServicioUseCase.actualizarServicio(servicioAEditar.getId(), nombre, precio, descripcion, categoria);
+                gestionarServicioUseCase.actualizarServicio(servicioAEditar.getId(), nombre, precio, descripcion, categoria, grupo);
             }
 
             guardado = true;

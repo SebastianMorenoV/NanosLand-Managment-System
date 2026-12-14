@@ -2,6 +2,7 @@ package com.mycompany.common.dtos;
 
 import com.mycompany.persistencia.enums.EstadoEvento;
 import com.mycompany.persistencia.enums.EstadoLogistica;
+import com.mycompany.persistencia.enums.GrupoPedido;
 import com.mycompany.persistencia.enums.TurnoEvento;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -15,8 +16,10 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
- * Reporte semanal de logística: qué se ocupa cada día de la semana, evento por
- * evento, más un consolidado diario que suma lo mismo entre eventos.
+ * Pedido de la semana: lo que hay que pedir a cada proveedor, como en el cuaderno de la encargada.
+ * Va por grupos (comida, bollitos, payasitas...) y, dentro de cada uno, día por día de lunes a
+ * domingo, cada servicio con su hora, cantidad y lo que se pidió. Se arma a partir de los eventos de
+ * la semana, que también lleva (con los servicios de cada uno).
  *
  * Los textos para mostrar (fechas, horarios, detalle de cada servicio) se arman
  * aquí para que la pantalla y el PDF digan exactamente lo mismo.
@@ -34,6 +37,9 @@ public class ReporteLogisticaSemanalDTO {
     /** Los siete días, de lunes a domingo; los días sin eventos van con la lista vacía. */
     private List<Dia> dias = new ArrayList<>();
 
+    /** Grupos del pedido en el orden del cuaderno; solo los que tienen algo que pedir esa semana. */
+    private List<GrupoSemana> grupos = new ArrayList<>();
+
     private int totalEventos;
     /** Suma de las cantidades de todos los servicios de la semana. */
     private int totalServicios;
@@ -47,6 +53,13 @@ public class ReporteLogisticaSemanalDTO {
         String desde = inicio.getMonth() == fin.getMonth()
             ? String.valueOf(inicio.getDayOfMonth()) : inicio.format(diaMes);
         return "Del " + desde + " al " + fin.format(diaMes) + " de " + fin.getYear();
+    }
+
+    /** Por ejemplo: "Pedido de la semana del 14 al 20 de diciembre de 2026". */
+    public String getTitulo() {
+        String rango = getRango();
+        return rango.isEmpty() ? "Pedido de la semana"
+            : "Pedido de la semana " + rango.substring(0, 1).toLowerCase(ES) + rango.substring(1);
     }
 
     /** Hora fácil de leer: "9:00 am", "2:30 pm". */
@@ -139,6 +152,8 @@ public class ReporteLogisticaSemanalDTO {
         private EstadoLogistica estado;
         /** Es un servicio extra: va aparte de lo que incluye el paquete, aunque sea el mismo servicio. */
         private boolean extra;
+        /** Parte del pedido de la semana en la que va. */
+        private GrupoPedido grupo;
 
         /** "Bollito" o "Bollito (extra)". El resumen del día suma por servicio, sin distinguir. */
         public String getEtiqueta() {
@@ -172,5 +187,76 @@ public class ReporteLogisticaSemanalDTO {
         private int cantidad;
         /** En cuántos eventos del día se ocupa. */
         private int eventos;
+    }
+
+    /** Un grupo del pedido (p. ej. Bollitos) con sus siete días, de lunes a domingo. */
+    @Data
+    @NoArgsConstructor
+    public static class GrupoSemana {
+        private GrupoPedido grupo;
+        /** Los siete días; los que no tienen nada van con la lista vacía. */
+        private List<DiaPedido> dias = new ArrayList<>();
+
+        public String getNombre() {
+            return grupo == null ? "" : grupo.getEtiqueta();
+        }
+
+        /** Cuántas cosas hay que pedir en la semana. */
+        public int getTotalEntradas() {
+            return dias.stream().mapToInt(d -> d.getEntradas().size()).sum();
+        }
+    }
+
+    /** Un día dentro de un grupo del pedido. */
+    @Data
+    @NoArgsConstructor
+    public static class DiaPedido {
+        private LocalDate fecha;
+        /** Lo de todos los eventos del día, por hora. */
+        private List<EntradaPedido> entradas = new ArrayList<>();
+
+        /** Por ejemplo: "Lun 14". */
+        public String getEtiqueta() {
+            String dia = fecha.format(DateTimeFormatter.ofPattern("EEE", ES)).replace(".", "");
+            return dia.substring(0, 1).toUpperCase(ES) + dia.substring(1) + " " + fecha.getDayOfMonth();
+        }
+    }
+
+    /** Una cosa que pedir: «4:00 pm (80) Bollito relleno · chocolate». */
+    @Data
+    @NoArgsConstructor
+    public static class EntradaPedido {
+        /** Null si no se capturó: se muestra «sin hora» para que se pregunte. */
+        private LocalTime hora;
+        private TurnoEvento turno;
+        private int cantidad;
+        private String nombre;
+        /** Lo que se pidió (especificaciones, variedades); en decoración, también temática y festejado. */
+        private String detalle;
+        private boolean extra;
+        /** De qué evento es: "Fiesta de Sofía · Cliente: Juan Pérez" (para distinguir los del mismo día). */
+        private String evento;
+
+        /** "4:00 pm", o "sin hora". */
+        public String getHoraTexto() {
+            return hora != null ? horaTexto(hora) : "sin hora";
+        }
+
+        public boolean isSinHora() {
+            return hora == null;
+        }
+
+        /** Por ejemplo: "(80) Bollito relleno · chocolate". La cantidad solo si es más de uno. */
+        public String getTexto() {
+            StringBuilder texto = new StringBuilder();
+            if (cantidad > 1) {
+                texto.append('(').append(cantidad).append(") ");
+            }
+            texto.append(nombre == null ? "" : nombre.trim());
+            if (tieneTexto(detalle)) {
+                texto.append(" · ").append(detalle.trim());
+            }
+            return texto.toString();
+        }
     }
 }
