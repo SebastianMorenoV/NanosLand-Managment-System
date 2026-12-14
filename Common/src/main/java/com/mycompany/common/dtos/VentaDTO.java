@@ -21,6 +21,8 @@ public class VentaDTO {
     private EstadoVenta estado;
     private String usuario;
     private List<DetalleVentaDTO> detalles = new ArrayList<>();
+    /** Ya entró en un corte de caja hecho: no se puede cancelar. */
+    private boolean enCorteHecho;
 
     public boolean isCancelada() {
         return estado == EstadoVenta.CANCELADA;

@@ -25,6 +25,7 @@ public final class VentaMapper {
         if (venta.getUsuario() != null) {
             dto.setUsuario(venta.getUsuario().getCorreo());
         }
+        dto.setEnCorteHecho(venta.getCorte() != null && !venta.getCorte().isAbierta());
         dto.setDetalles(venta.getDetalles().stream().map(VentaMapper::detalleToDTO).collect(Collectors.toList()));
         return dto;
     }

@@ -38,6 +38,7 @@ public class RegistrarVentaUseCase {
     private final ProductoRepository productoRepository;
     private final UsuarioRepository usuarioRepository;
     private final InventarioProductosUseCase inventario;
+    private final CorteCajaUseCase corteCaja;
 
     /**
      * @param productos  producto y cantidad de cada renglón; el precio se toma del catálogo.
@@ -57,6 +58,9 @@ public class RegistrarVentaUseCase {
             throw new CotizacionException("Inicia sesión para registrar la venta.");
         }
 
+        // Se vende solo con la caja de hoy abierta: la venta entra en su corte.
+        com.mycompany.persistencia.dominio.CorteCaja caja = corteCaja.cajaParaVender();
+
         // El mismo producto en dos renglones se guarda como uno solo.
         Map<Long, Integer> cantidades = new LinkedHashMap<>();
         for (DetalleVentaDTO renglon : productos) {
@@ -74,6 +78,7 @@ public class RegistrarVentaUseCase {
         venta.setMetodoPago(metodoPago);
         venta.setEstado(EstadoVenta.REGISTRADA);
         venta.setUsuario(usuario);
+        venta.setCorte(caja);
 
         double total = 0.0;
         for (Map.Entry<Long, Integer> renglon : cantidades.entrySet()) {

@@ -1425,4 +1425,66 @@
     -fx-text-fill: #7f8c8d;
     -fx-font-size: 14px;
     -fx-padding: 40 0 40 0;
+
+/* ================================================== */
+/* 25. CAJA DE VENTAS Y CORTE DE CAJA                  */
+/* ================================================== */
+
+.caja-estado {
+    -fx-background-color: #eafaf1;
+    -fx-background-radius: 8;
+    -fx-padding: 10 12 10 12;
+}
+
+.caja-estado.caja-cerrada {
+    -fx-background-color: #fdedec;
+}
+
+.caja-titulo {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1e8449;
+}
+
+.caja-cerrada .caja-titulo {
+    -fx-text-fill: #c0392b;
+}
+
+.caja-detalle {
+    -fx-font-size: 12px;
+    -fx-text-fill: #566573;
+}
+
+.corte-concepto {
+    -fx-font-size: 13px;
+    -fx-text-fill: #2c3e50;
+}
+
+.corte-monto {
+    -fx-font-size: 13px;
+    -fx-text-fill: #2c3e50;
+    -fx-alignment: center-right;
+}
+
+.corte-total {
+    -fx-font-weight: bold;
+}
+
+.corte-sobrante {
+    -fx-text-fill: #1e8449;
+    -fx-font-weight: bold;
+    -fx-font-size: 15px;
+}
+
+.corte-faltante {
+    -fx-text-fill: #c0392b;
+    -fx-font-weight: bold;
+    -fx-font-size: 15px;
+}
+
+.corte-seccion {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #7f8c8d;
+    -fx-padding: 8 0 0 0;
 }

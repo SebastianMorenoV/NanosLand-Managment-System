@@ -38,6 +38,7 @@ class InventarioProductosTest {
     @Mock VentaRepository ventaRepository;
     @Mock UsuarioRepository usuarioRepository;
     @Mock MovimientoInventarioRepository movimientoRepository;
+    @Mock com.mycompany.persistencia.repository.CorteCajaRepository corteRepository;
 
     InventarioProductosUseCase inventario;
     RegistrarVentaUseCase registrar;
@@ -53,7 +54,14 @@ class InventarioProductosTest {
     @BeforeEach
     void setUp() {
         inventario = new InventarioProductosUseCase(productoRepository, movimientoRepository, usuarioRepository);
-        registrar = new RegistrarVentaUseCase(ventaRepository, productoRepository, usuarioRepository, inventario);
+        CorteCajaUseCase corteCaja = new CorteCajaUseCase(corteRepository, ventaRepository, usuarioRepository);
+        registrar = new RegistrarVentaUseCase(ventaRepository, productoRepository, usuarioRepository, inventario, corteCaja);
+        // La caja de hoy está abierta.
+        com.mycompany.persistencia.dominio.CorteCaja caja = new com.mycompany.persistencia.dominio.CorteCaja();
+        caja.setId(1L);
+        caja.setFecha(java.time.LocalDate.now());
+        caja.setApertura(java.time.LocalDateTime.now());
+        lenient().when(corteRepository.findFirstByCierreIsNullOrderByAperturaDesc()).thenReturn(Optional.of(caja));
         cancelar = new CancelarVentaUseCase(ventaRepository, usuarioRepository, inventario);
         productos = new GestionarProductoUseCase(productoRepository, inventario, usuarioRepository);
 
