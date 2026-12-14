@@ -388,4 +388,19 @@ class MejorasYDescuentoEspecialTest {
                 .hasMessageContaining("no puede ser menor");
         assertThat(c.getTotal()).isEqualTo(23800);
     }
+
+    @Test
+    void laDiferenciaSugeridaEsLoQueCuestaDeMasElNuevoPorLasPiezas() {
+        // Payasita incluida sin precio en el catálogo: se propone el precio completo de la nueva.
+        assertThat(MejorasCotizacion.diferenciaSugerida(0, 850, 1)).isEqualTo(850.0);
+        // 80 bollitos de $19 por rellenos de $21.
+        assertThat(MejorasCotizacion.diferenciaSugerida(19, 21, 80)).isEqualTo(160.0);
+        // Cantidad 0 cuenta como una pieza.
+        assertThat(MejorasCotizacion.diferenciaSugerida(500, 650, 0)).isEqualTo(150.0);
+        // Si el nuevo cuesta lo mismo o menos, no se propone cobrar nada.
+        assertThat(MejorasCotizacion.diferenciaSugerida(1200, 850, 1)).isZero();
+        assertThat(MejorasCotizacion.diferenciaSugerida(60, 60, 10)).isZero();
+        // Centavos bien redondeados.
+        assertThat(MejorasCotizacion.diferenciaSugerida(19.9, 21.25, 3)).isEqualTo(4.05);
+    }
 }

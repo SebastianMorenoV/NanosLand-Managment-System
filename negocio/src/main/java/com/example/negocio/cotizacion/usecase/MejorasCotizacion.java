@@ -18,8 +18,9 @@ import java.util.Set;
 /**
  * Mejoras al paquete de una cotización: un servicio que incluye el paquete se cambia por otro del
  * catálogo y se cobra solo la diferencia que se acordó con el cliente (p. ej. la payasita de 2 horas
- * por la de 3 horas con pintacaritas, +$350). La diferencia se escribe a mano porque los servicios
- * incluidos no tienen precio propio en el catálogo.
+ * por la de 3 horas con pintacaritas, +$350). La pantalla propone la diferencia con los precios del
+ * catálogo ({@link #diferenciaSugerida}), pero se puede cambiar: muchos servicios incluidos no tienen
+ * precio propio en el catálogo, y la diferencia final es la que se acuerda con el cliente.
  */
 public final class MejorasCotizacion {
 
@@ -27,6 +28,16 @@ public final class MejorasCotizacion {
     public static final double PRECIO_MAXIMO = 1_000_000;
 
     private MejorasCotizacion() {
+    }
+
+    /**
+     * Diferencia que se propone cobrar por cambiar un servicio incluido por otro: lo que cuesta de más
+     * el nuevo en el catálogo, por las piezas que incluye el paquete (80 bollitos de $19 por rellenos
+     * de $21: 80 × $2 = $160). Si el nuevo cuesta lo mismo o menos, $0.
+     */
+    public static double diferenciaSugerida(double precioOriginal, double precioNuevo, int cantidad) {
+        double porPieza = Math.max(0, precioNuevo - Math.max(0, precioOriginal));
+        return Dinero.aCentavos(Math.min(PRECIO_MAXIMO, porPieza * Math.max(1, cantidad)));
     }
 
     /** Suma de lo que se cobra por las mejoras capturadas en pantalla, redondeada a centavos. */

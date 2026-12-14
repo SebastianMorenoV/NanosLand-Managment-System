@@ -1426,10 +1426,23 @@ public class CotizacionController {
             @Override
             public String toString(PaqueteServicioDTO i) {
                 if (i == null) return "";
-                return i.getServicio().getNombre() + (i.getCantidad() > 1 ? " (x" + i.getCantidad() + ")" : "");
+                return nombreIncluido(i) + "  ·  " + precioIncluido(i);
             }
             @Override
             public PaqueteServicioDTO fromString(String string) { return null; }
+        });
+        comboOriginal.setCellFactory(listView -> new ListCell<PaqueteServicioDTO>() {
+            @Override
+            protected void updateItem(PaqueteServicioDTO incluido, boolean empty) {
+                super.updateItem(incluido, empty);
+                if (empty || incluido == null) {
+                    setGraphic(null);
+                    setText(null);
+                } else {
+                    setGraphic(filaServicioConPrecio(nombreIncluido(incluido), precioIncluido(incluido)));
+                    setText(null);
+                }
+            }
         });
         if (porMejorar.size() == 1) {
             comboOriginal.setValue(porMejorar.get(0));
@@ -1441,7 +1454,7 @@ public class CotizacionController {
         comboMejora.setConverter(new StringConverter<ServicioDTO>() {
             @Override
             public String toString(ServicioDTO servicio) {
-                return servicio == null ? "" : servicio.getNombre();
+                return servicio == null ? "" : servicio.getNombre() + "  ·  " + precioCatalogo(servicio.getPrecio());
             }
             @Override
             public ServicioDTO fromString(String string) { return null; }
@@ -1455,16 +1468,7 @@ public class CotizacionController {
                     setGraphic(null);
                     setText(null);
                 } else {
-                    Label lblNombre = new Label(servicio.getNombre());
-                    lblNombre.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50; -fx-font-size: 13px;");
-                    Label lblPrecio = new Label(servicio.getPrecio() > 0 ? String.format("$%,.2f", servicio.getPrecio()) : "Incluido");
-                    lblPrecio.setStyle("-fx-text-fill: #7f8c8d; -fx-font-size: 12px;");
-                    lblPrecio.setMinWidth(Region.USE_PREF_SIZE);
-                    Region espacio = new Region();
-                    HBox.setHgrow(espacio, Priority.ALWAYS);
-                    HBox fila = new HBox(16, lblNombre, espacio, lblPrecio);
-                    fila.setAlignment(Pos.CENTER_LEFT);
-                    setGraphic(fila);
+                    setGraphic(filaServicioConPrecio(servicio.getNombre(), precioCatalogo(servicio.getPrecio())));
                     setText(null);
                 }
             }
@@ -1477,9 +1481,12 @@ public class CotizacionController {
         VBox cajaDescripcion = new VBox(3, etiqueta("DESCRIPCIÓN DEL SERVICIO", "label-pequeno"), lblDescripcion);
         cajaDescripcion.getStyleClass().add("descripcion-servicio");
 
-        // Lo que se cobra: la diferencia acordada (los incluidos no tienen precio propio en el catálogo)
+        // Lo que se cobra: se propone la diferencia de precios del catálogo y se puede cambiar
+        // por la que se acuerde con el cliente.
+        Label lblPrecioOriginal = etiqueta("—", "resumen-cobro-valor");
+        VBox bloqueOriginal = new VBox(2, etiqueta("PRECIO DEL INCLUIDO", "label-pequeno"), lblPrecioOriginal);
         Label lblPrecioCatalogo = etiqueta("—", "resumen-cobro-valor");
-        VBox bloqueCatalogo = new VBox(2, etiqueta("PRECIO DE CATÁLOGO DEL NUEVO", "label-pequeno"), lblPrecioCatalogo);
+        VBox bloqueCatalogo = new VBox(2, etiqueta("PRECIO DEL NUEVO", "label-pequeno"), lblPrecioCatalogo);
         TextField txtDiferencia = ModalHelper.campoTexto("0.00");
         txtDiferencia.setPrefWidth(140);
         txtDiferencia.setTextFormatter(new TextFormatter<>(change ->
@@ -1487,10 +1494,17 @@ public class CotizacionController {
         VBox bloqueDiferencia = new VBox(2, etiqueta("DIFERENCIA A COBRAR ($) *", "label-pequeno"), txtDiferencia);
         Region espacioResumen = new Region();
         HBox.setHgrow(espacioResumen, Priority.ALWAYS);
-        HBox resumenCobro = new HBox(bloqueCatalogo, espacioResumen, bloqueDiferencia);
+        HBox resumenCobro = new HBox(24, bloqueOriginal, bloqueCatalogo, espacioResumen, bloqueDiferencia);
         resumenCobro.setAlignment(Pos.CENTER_LEFT);
         resumenCobro.getStyleClass().add("resumen-cobro");
-        Label lblAyuda = etiqueta("Escriba solo lo que acordó cobrar de más con el cliente (puede ser $0). "
+        // La cuenta con la que se propuso la diferencia, y si conviene revisarla.
+        Label lblCuenta = etiqueta("", "texto-ayuda");
+        lblCuenta.setWrapText(true);
+        lblCuenta.setMinHeight(Region.USE_PREF_SIZE);
+        lblCuenta.setVisible(false);
+        lblCuenta.setManaged(false);
+        Label lblAyuda = etiqueta("La diferencia se calcula con los precios del catálogo; puede cambiarla o borrarla "
+            + "y escribir la que acordó con el cliente (puede ser $0). "
             + "La logística del evento llevará el servicio nuevo en lugar del incluido.", "texto-ayuda");
         lblAyuda.setWrapText(true);
         lblAyuda.setMinHeight(Region.USE_PREF_SIZE);
@@ -1505,8 +1519,8 @@ public class CotizacionController {
                 "Cambie un servicio del paquete por otro del catálogo y cobre solo la diferencia."),
             ModalHelper.campo("SERVICIO DEL PAQUETE QUE SE CAMBIA *", comboOriginal),
             ModalHelper.campo("CAMBIARLO POR *", comboMejora),
-            cajaDescripcion, resumenCobro, lblAyuda, lblError);
-        contenido.setPrefWidth(520);
+            cajaDescripcion, resumenCobro, lblCuenta, lblAyuda, lblError);
+        contenido.setPrefWidth(580);
         dialog.getDialogPane().setContent(contenido);
         ModalHelper.aplicarEstilo(dialog, btnMejorarServicio.getScene().getWindow());
 
@@ -1525,6 +1539,39 @@ public class CotizacionController {
             agregarBtn.setDisable(original == null || nuevo == null || mismo
                 || diferencia == null || diferencia.isBlank() || diferencia.equals("."));
         };
+        // Al elegir o cambiar cualquiera de los dos servicios se vuelve a proponer la diferencia;
+        // lo que se escriba después en el campo se respeta.
+        Runnable proponerDiferencia = () -> {
+            PaqueteServicioDTO original = comboOriginal.getValue();
+            ServicioDTO nuevo = comboMejora.getValue();
+            lblPrecioOriginal.setText(original == null ? "—" : precioIncluido(original));
+            boolean mismo = original != null && nuevo != null
+                && java.util.Objects.equals(original.getServicio().getId(), nuevo.getId());
+            if (original == null || nuevo == null || mismo) {
+                lblCuenta.setVisible(false);
+                lblCuenta.setManaged(false);
+                return;
+            }
+            double precioOriginal = original.getServicio().getPrecio();
+            int piezas = Math.max(1, original.getCantidad());
+            double diferencia = MejorasCotizacion.diferenciaSugerida(precioOriginal, nuevo.getPrecio(), piezas);
+            lblPrecioCatalogo.setText(precioCatalogo(nuevo.getPrecio())
+                + (piezas > 1 && nuevo.getPrecio() > 0 ? " c/u" : ""));
+            txtDiferencia.setText(String.format(java.util.Locale.ROOT, "%.2f", diferencia));
+            String resta = String.format("$%,.2f − $%,.2f", Math.max(0, nuevo.getPrecio()), Math.max(0, precioOriginal));
+            String cuenta = "Calculada: " + (piezas > 1 ? piezas + " × (" + resta + ")" : resta)
+                + " = " + String.format("$%,.2f", diferencia) + ".";
+            if (nuevo.getPrecio() <= 0) {
+                cuenta += " El nuevo no tiene precio en el catálogo: escriba la diferencia acordada.";
+            } else if (precioOriginal <= 0) {
+                cuenta += " El incluido no tiene precio en el catálogo, por eso se propone el precio completo del nuevo: revíselo.";
+            } else if (diferencia == 0) {
+                cuenta += " El nuevo no cuesta más que el incluido.";
+            }
+            lblCuenta.setText(cuenta);
+            lblCuenta.setVisible(true);
+            lblCuenta.setManaged(true);
+        };
         comboMejora.valueProperty().addListener((obs, anterior, servicio) -> {
             boolean sinDescripcion = servicio == null || servicio.getDescripcion() == null || servicio.getDescripcion().isBlank();
             lblDescripcion.setText(servicio == null ? "Seleccione un servicio para ver su descripción."
@@ -1537,8 +1584,8 @@ public class CotizacionController {
             } else {
                 lblDescripcion.getStyleClass().remove("descripcion-servicio-vacia");
             }
-            lblPrecioCatalogo.setText(servicio == null ? "—"
-                : servicio.getPrecio() > 0 ? String.format("$%,.2f", servicio.getPrecio()) : "Sin precio (incluido)");
+            lblPrecioCatalogo.setText(servicio == null ? "—" : precioCatalogo(servicio.getPrecio()));
+            proponerDiferencia.run();
             validar.run();
             // La descripción puede ocupar más renglones: el diálogo se ajusta (si sigue abierto).
             Platform.runLater(() -> {
@@ -1546,7 +1593,11 @@ public class CotizacionController {
                 if (escena != null && escena.getWindow() != null) escena.getWindow().sizeToScene();
             });
         });
-        comboOriginal.valueProperty().addListener((obs, anterior, nuevo) -> validar.run());
+        comboOriginal.valueProperty().addListener((obs, anterior, nuevo) -> {
+            proponerDiferencia.run();
+            validar.run();
+        });
+        proponerDiferencia.run(); // si el paquete solo tiene un servicio por mejorar, ya viene elegido
         txtDiferencia.textProperty().addListener((obs, anterior, nuevo) -> validar.run());
 
         dialog.setResultConverter(boton -> {
@@ -1569,6 +1620,35 @@ public class CotizacionController {
             refrescarMejoras();
             actualizarTotalEstimado();
         });
+    }
+
+    /** "Bollito (x80)": el servicio incluido con sus piezas. */
+    private static String nombreIncluido(PaqueteServicioDTO incluido) {
+        return incluido.getServicio().getNombre() + (incluido.getCantidad() > 1 ? " (x" + incluido.getCantidad() + ")" : "");
+    }
+
+    /** Precio de catálogo del servicio incluido, por pieza si son varias. */
+    private static String precioIncluido(PaqueteServicioDTO incluido) {
+        String precio = precioCatalogo(incluido.getServicio().getPrecio());
+        return incluido.getCantidad() > 1 && incluido.getServicio().getPrecio() > 0 ? precio + " c/u" : precio;
+    }
+
+    private static String precioCatalogo(double precio) {
+        return precio > 0 ? String.format("$%,.2f", precio) : "Sin precio";
+    }
+
+    /** Renglón de una lista de servicios: nombre a la izquierda y precio a la derecha. */
+    private static HBox filaServicioConPrecio(String nombre, String precio) {
+        Label lblNombre = new Label(nombre);
+        lblNombre.setStyle("-fx-font-weight: bold; -fx-text-fill: #2c3e50; -fx-font-size: 13px;");
+        Label lblPrecio = new Label(precio);
+        lblPrecio.setStyle("-fx-text-fill: #7f8c8d; -fx-font-size: 12px;");
+        lblPrecio.setMinWidth(Region.USE_PREF_SIZE);
+        Region espacio = new Region();
+        HBox.setHgrow(espacio, Priority.ALWAYS);
+        HBox fila = new HBox(16, lblNombre, espacio, lblPrecio);
+        fila.setAlignment(Pos.CENTER_LEFT);
+        return fila;
     }
 
     // ─── DESCUENTO ESPECIAL ──────────────────────────────────────────────────
