@@ -24,6 +24,14 @@ public interface VentaRepository extends JpaRepository<Venta, Long> {
            "ORDER BY v.fechaHora DESC, v.id DESC")
     List<Venta> findConDetallesEntre(@Param("inicio") LocalDateTime inicio, @Param("fin") LocalDateTime fin);
 
+    /** Las ventas de una caja, con sus productos. */
+    @Query("SELECT DISTINCT v FROM Venta v " +
+           "LEFT JOIN FETCH v.detalles d " +
+           "LEFT JOIN FETCH d.producto " +
+           "WHERE v.corte.id = :corteId " +
+           "ORDER BY v.fechaHora, v.id")
+    List<Venta> findDelCorte(@Param("corteId") Long corteId);
+
     boolean existsByFolio(String folio);
 
     @Query("SELECT COUNT(v) FROM Venta v WHERE v.folio LIKE CONCAT('VEN-', :anio, '-%')")

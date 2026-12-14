@@ -65,6 +65,14 @@ public class Venta {
     @JoinColumn(name = "usuario_cancelacion_id")
     private Usuario usuarioCancelacion;
 
+    /**
+     * La caja (del día) en la que entró. Nulo en las ventas de antes de que hubiera cortes de caja.
+     */
+    @ToString.Exclude
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "corte_id")
+    private CorteCaja corte;
+
     @ToString.Exclude
     @OneToMany(mappedBy = "venta", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DetalleVenta> detalles = new ArrayList<>();

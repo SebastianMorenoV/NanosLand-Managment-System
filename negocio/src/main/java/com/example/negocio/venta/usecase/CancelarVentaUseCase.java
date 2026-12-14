@@ -43,6 +43,7 @@ public class CancelarVentaUseCase {
         if (venta.getEstado() == EstadoVenta.CANCELADA) {
             throw new CotizacionException("Esta venta ya estaba cancelada.");
         }
+        CorteCajaUseCase.validarCancelacion(venta);
         if (usuario.getRol() != RolUsuario.DUEÑO
                 && !venta.getFechaHora().toLocalDate().equals(LocalDate.now())) {
             throw new CotizacionException("Solo el dueño puede cancelar ventas de días anteriores.");
