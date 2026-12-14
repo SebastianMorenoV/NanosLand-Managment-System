@@ -39,14 +39,11 @@ public class RegistrarAnticipoUseCase {
 
         // No se recibe dinero de una cotización cancelada/eliminada ni de un evento cancelado:
         // el turno pudo haberse asignado ya a otro cliente.
-        if (cotizacion.getEstado() == EstadoCotizacion.CANCELADA
-                || cotizacion.getEstado() == EstadoCotizacion.ELIMINADA) {
+        if (cotizacionCancelada(cotizacion)) {
             throw new CotizacionException("La cotización está cancelada y no admite pagos.");
         }
         Evento eventoCotizacion = cotizacion.getEvento();
-        if (eventoCotizacion != null
-                && (eventoCotizacion.getEstado() == EstadoEvento.CANCELADO
-                    || eventoCotizacion.getEstado() == EstadoEvento.CANCELADO_TARDIO)) {
+        if (eventoCancelado(cotizacion)) {
             throw new CotizacionException("El evento de esta cotización está cancelado y no admite pagos.");
         }
 
@@ -131,12 +128,29 @@ public class RegistrarAnticipoUseCase {
     /**
      * Saldo pendiente de una cotización: total cotizado más los cargos extra
      * de su evento, menos lo ya abonado. Es el mismo saldo que limita los abonos.
+     * Una cotización o evento cancelado no debe nada: su saldo es 0.
      */
     @Transactional(readOnly = true)
     public double obtenerSaldoPendiente(Long cotizacionId) {
         Cotizacion cotizacion = cotizacionRepository.findById(cotizacionId)
             .orElseThrow(() -> new CotizacionException("No existe la cotización indicada."));
+        // Una cancelada ya no debe nada (como en el estado de cuenta): el cliente pierde lo
+        // pagado y no se le cobra el resto.
+        if (cotizacionCancelada(cotizacion) || eventoCancelado(cotizacion)) {
+            return 0.0;
+        }
         return calcularSaldo(cotizacion, obtenerTotalAbonado(cotizacionId));
+    }
+
+    private static boolean cotizacionCancelada(Cotizacion cotizacion) {
+        return cotizacion.getEstado() == EstadoCotizacion.CANCELADA
+            || cotizacion.getEstado() == EstadoCotizacion.ELIMINADA;
+    }
+
+    private static boolean eventoCancelado(Cotizacion cotizacion) {
+        Evento evento = cotizacion.getEvento();
+        return evento != null
+            && (evento.getEstado() == EstadoEvento.CANCELADO || evento.getEstado() == EstadoEvento.CANCELADO_TARDIO);
     }
 
     private double calcularSaldo(Cotizacion cotizacion, double abonado) {

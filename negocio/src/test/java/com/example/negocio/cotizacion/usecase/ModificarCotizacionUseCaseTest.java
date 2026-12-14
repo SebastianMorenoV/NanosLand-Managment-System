@@ -15,6 +15,7 @@ import com.mycompany.common.dtos.DetalleCotizacionDTO;
 import com.mycompany.persistencia.dominio.Cliente;
 import com.mycompany.persistencia.dominio.Cotizacion;
 import com.mycompany.persistencia.dominio.Evento;
+import com.mycompany.persistencia.dominio.Pago;
 import com.mycompany.persistencia.dominio.Paquete;
 import com.mycompany.persistencia.dominio.Servicio;
 import com.mycompany.persistencia.enums.CategoriaServicio;
@@ -302,5 +303,59 @@ class ModificarCotizacionUseCaseTest {
         modificar.modificarCotizacion(50L, dto);
 
         assertThat(c.getEvento().getEdadFestejado()).isEqualTo(6);
+    }
+
+    private void abonado(double cantidad) {
+        Pago pago = new Pago();
+        pago.setCantidad(cantidad);
+        when(pagoRepository.findByCotizacionId(50L)).thenReturn(List.of(pago));
+    }
+
+    private CotizacionDTO rentaConDescuentoEspecial(double monto) {
+        CotizacionDTO dto = dto(1, null, null);
+        dto.setDescuentoEspecialMotivo("Conocido");
+        dto.setDescuentoEspecialTipo(TipoDescuento.MONTO_FIJO);
+        dto.setDescuentoEspecialValor(monto);
+        return dto;
+    }
+
+    @Test
+    void unBorradorConAbonosNoBajaDeLoAbonado() {
+        Cotizacion c = existente(renta, null, null, 9800.0, 9800);
+        abonado(2000);
+
+        assertThatThrownBy(() -> modificar.modificarCotizacion(50L, rentaConDescuentoEspecial(8500)))
+                .isInstanceOf(CotizacionException.class)
+                .hasMessageContaining("mayor a lo que el cliente ya abonó");
+        assertThat(c.getTotal()).isEqualTo(9800);
+    }
+
+    @Test
+    void unBorradorConAbonosNoQuedaIgualALoAbonado() {
+        existente(renta, null, null, 9800.0, 9800);
+        abonado(2000);
+
+        // Sin saldo ya no se admitiría el abono que la confirma.
+        assertThatThrownBy(() -> modificar.modificarCotizacion(50L, rentaConDescuentoEspecial(7800)))
+                .isInstanceOf(CotizacionException.class);
+    }
+
+    @Test
+    void unBorradorConAbonosPuedeBajarMientrasQuedeSaldo() {
+        Cotizacion c = existente(renta, null, null, 9800.0, 9800);
+        abonado(2000);
+
+        modificar.modificarCotizacion(50L, rentaConDescuentoEspecial(7000));
+
+        assertThat(c.getTotal()).isEqualTo(2800);
+    }
+
+    @Test
+    void unBorradorSinAbonosPuedeBajarLibremente() {
+        Cotizacion c = existente(renta, null, null, 9800.0, 9800);
+
+        modificar.modificarCotizacion(50L, rentaConDescuentoEspecial(9000));
+
+        assertThat(c.getTotal()).isEqualTo(800);
     }
 }
